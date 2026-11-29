@@ -67,7 +67,20 @@ export default function YouTubeChannelHub() {
   const [isLive, setIsLive] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [favoriteVideos, setFavoriteVideos] = useState<VideoItem[]>([]);
-  const [favoriteChannels, setFavoriteChannels] = useState<string[]>([]);
+  const [favoriteChannels, setFavoriteChannels] = useState<string[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("yt_fav_channels_v1");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {
+        console.warn("Error reading local favorite channels:", e);
+      }
+    }
+    return [];
+  });
   const [loadingFavorites, setLoadingFavorites] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -95,7 +108,7 @@ export default function YouTubeChannelHub() {
   const [contentCache, setContentCache] = useState<Record<string, any>>({});
   const [logoCache, setLogoCache] = useState<Record<string, string>>({});
 
-  const [visibleChannelsCount, setVisibleChannelsCount] = useState(10);
+  const [visibleChannelsCount, setVisibleChannelsCount] = useState(20);
   const observerRef = useRef<HTMLDivElement | null>(null);
 
   const toggleFavoriteChannel = async (e: React.MouseEvent, channelId: string) => {
@@ -119,6 +132,9 @@ export default function YouTubeChannelHub() {
         ? prev.filter(id => id !== channelId) 
         : [...prev, channelId];
       notify(isAlreadyFav ? "Removed channel from favorites" : "Added channel to favorites");
+      try {
+        localStorage.setItem("yt_fav_channels_v1", JSON.stringify(newFavs));
+      } catch (e) {}
       return newFavs;
     });
 
@@ -170,12 +186,13 @@ export default function YouTubeChannelHub() {
   const [isSearchingGlobal, setIsSearchingGlobal] = useState(false);
   const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [teacherFilterSearch, setTeacherFilterSearch] = useState("");
   const [fetchedVideoMetadata, setFetchedVideoMetadata] = useState<Record<string, VideoItem>>({});
   const filterRef = useRef<HTMLDivElement>(null);
 
   // Reset pagination when filter/search changes
   useEffect(() => {
-    setVisibleChannelsCount(10);
+    setVisibleChannelsCount(20);
   }, [selectedChannelIds, activeSearchQuery]);
 
   const fetchedRef = useRef<Set<string>>(new Set());
@@ -402,7 +419,11 @@ export default function YouTubeChannelHub() {
       });
       const data = await res.json();
       if (res.ok) {
-        setFavoriteChannels(data.favoriteIds || []);
+        const favIds = data.favoriteIds || [];
+        setFavoriteChannels(favIds);
+        try {
+          localStorage.setItem("yt_fav_channels_v1", JSON.stringify(favIds));
+        } catch (e) {}
       }
     } catch (err) {
       console.warn("Failed to fetch favorite channels (offline mode active):", err);
@@ -519,10 +540,20 @@ export default function YouTubeChannelHub() {
     const bFav = favoriteChannels.includes(b.channel_id);
     if (aFav && !bFav) return -1;
     if (!aFav && bFav) return 1;
-    return 0;
+    return (a.name || "").trim().localeCompare((b.name || "").trim(), undefined, {
+      sensitivity: "base",
+      numeric: true,
+    });
   });
 
   const filteredChannelsCount = sortedChannels.filter(c => selectedChannelIds.length === 0 || selectedChannelIds.includes(c.channel_id)).length;
+
+  const matchingChannels = activeSearchQuery.trim()
+    ? sortedChannels.filter(c =>
+        c.name.toLowerCase().includes(activeSearchQuery.toLowerCase()) ||
+        (c.handle && c.handle.toLowerCase().includes(activeSearchQuery.toLowerCase()))
+      )
+    : [];
 
   useEffect(() => {
     if (activeChannel || activeTab === "favorites") return;
@@ -530,7 +561,7 @@ export default function YouTubeChannelHub() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          setVisibleChannelsCount((prev) => Math.min(prev + 10, filteredChannelsCount));
+          setVisibleChannelsCount((prev) => Math.min(prev + 20, filteredChannelsCount));
         }
       },
       { threshold: 0.1 }
@@ -993,7 +1024,7 @@ export default function YouTubeChannelHub() {
 
                  {isFilterOpen && (
                    <div className="absolute top-full mt-4 right-0 w-72 bg-white rounded-3xl shadow-2xl border border-slate-100 p-4 z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
-                      <div className="flex items-center justify-between mb-4 px-2">
+                      <div className="flex items-center justify-between mb-3 px-2">
                         <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Filter Teachers</span>
                         <div className="flex gap-3">
                           <button 
@@ -1010,9 +1041,33 @@ export default function YouTubeChannelHub() {
                           </button>
                         </div>
                       </div>
+
+                      <div className="mb-3 px-1">
+                        <div className="relative flex items-center">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5" />
+                          <input
+                            type="text"
+                            placeholder="Filter channels..."
+                            value={teacherFilterSearch}
+                            onChange={(e) => setTeacherFilterSearch(e.target.value)}
+                            className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-devo-500 placeholder:text-slate-400"
+                          />
+                          {teacherFilterSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setTeacherFilterSearch("")}
+                              className="absolute right-2 text-slate-400 hover:text-slate-600"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
                       
                       <div className="max-h-80 overflow-y-auto pr-2 space-y-1 custom-scrollbar">
-                        {sortedChannels.map((ch) => {
+                        {sortedChannels
+                          .filter(ch => !teacherFilterSearch.trim() || ch.name.toLowerCase().includes(teacherFilterSearch.toLowerCase().trim()))
+                          .map((ch) => {
                           const isSelected = selectedChannelIds.includes(ch.channel_id);
                           return (
                             <button
@@ -1066,7 +1121,7 @@ export default function YouTubeChannelHub() {
                   <button onClick={() => { setSearchQuery(""); setActiveSearchQuery(""); setSelectedChannelIds([]); setGlobalResults({ playlists: [], videos: [] }); }} className="px-6 py-2 bg-slate-900 text-white rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all shadow-lg">Back to Library</button>
                 </div>
 
-                {isSearchingGlobal && globalResults.playlists.length === 0 && globalResults.videos.length === 0 ? (
+                {isSearchingGlobal && globalResults.playlists.length === 0 && globalResults.videos.length === 0 && matchingChannels.length === 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10 py-10">
                     {Array.from({ length: 8 }).map((_, i) => (
                       <div key={i} className="space-y-4 animate-pulse">
@@ -1078,15 +1133,50 @@ export default function YouTubeChannelHub() {
                       </div>
                     ))}
                   </div>
-                ) : globalResults.playlists.length === 0 && globalResults.videos.length === 0 && !isSearchingGlobal ? (
+                ) : globalResults.playlists.length === 0 && globalResults.videos.length === 0 && matchingChannels.length === 0 && !isSearchingGlobal ? (
                   <div className="py-20 text-center">
                     <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6">
                       <X className="w-8 h-8 text-slate-300" />
                     </div>
-                    <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">No matching lectures found in our library</p>
+                    <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">No matching lectures or channels found</p>
                   </div>
                 ) : (
                   <div className="space-y-16">
+                    {/* Matching Channels Section */}
+                    {matchingChannels.length > 0 && (
+                      <div className="space-y-6">
+                        <div className="flex items-center gap-4">
+                          <Radio className="w-5 h-5 text-devo-500" />
+                          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-devo-900">Matching Channels ({matchingChannels.length})</h3>
+                          <div className="flex-1 h-px bg-gradient-to-r from-devo-100 to-transparent" />
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                          {matchingChannels.map((channel) => (
+                            <button
+                              key={channel.id}
+                              onClick={() => router.push(`${pathname}?channel=${channel.channel_id}`)}
+                              className="group flex flex-col items-center gap-2.5 p-3 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all hover:scale-[1.02] active:scale-95 text-center"
+                            >
+                              <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 relative shadow-inner flex items-center justify-center">
+                                {(typeof channel.custom_logo === 'string' && channel.custom_logo) || (typeof logoCache[channel.channel_id] === 'string' && logoCache[channel.channel_id]) ? (
+                                  <Image
+                                    src={(typeof channel.custom_logo === 'string' && channel.custom_logo) || logoCache[channel.channel_id]}
+                                    alt={channel.name}
+                                    fill
+                                    className="object-cover group-hover:scale-105 transition-transform"
+                                    unoptimized
+                                  />
+                                ) : (
+                                  <Video className="w-6 h-6 text-slate-300" />
+                                )}
+                              </div>
+                              <span className="text-xs font-black text-devo-950 uppercase line-clamp-2 leading-snug">{channel.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Playlists Section */}
                     {globalResults.playlists.length > 0 && (
                       <div className="space-y-8">
