@@ -9,12 +9,14 @@ import { supabase } from "@/lib/supabase";
 import { useProfile } from "@/hooks/useProfile";
 import { useVmInchargeAccess } from "@/hooks/useVmInchargeAccess";
 import { useStoreAccess, clearStoreAccessCache } from "@/hooks/useStoreAccess";
+import { useKmsAccess, clearKmsAccessCache } from "@/hooks/useKmsAccess";
 
 export default function Navbar() {
   const pathname = usePathname();
   const [session, setSession] = useState<any>(null);
   const { profile, isBcdb, isManager, isSuperAdmin, isAttendanceIncharge, isVmIncharge, refreshProfile } = useProfile(session);
   const { hasStoreAccess } = useStoreAccess(session);
+  const { hasKmsAccess } = useKmsAccess(session);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showDesktopMore, setShowDesktopMore] = useState(false);
@@ -184,6 +186,18 @@ export default function Navbar() {
 
                     {isBcdb && (
                       <NextLink 
+                        href="/raise-prasadam" 
+                        onClick={() => setShowDesktopMore(false)}
+                        className={`flex items-center gap-3 px-4 py-3 rounded-2xl transition-all ${pathname === '/raise-prasadam' ? 'bg-orange-50 text-orange-700' : 'hover:bg-slate-50 text-slate-600'} group`}
+                      >
+                        <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-orange-600 transition-colors" />
+                        <span className="text-[10px] font-black uppercase tracking-widest flex-1">ICS - Raise Prasadam Count</span>
+                        <div className={`w-1 h-1 rounded-full bg-orange-500 ${pathname === '/raise-prasadam' ? 'opacity-100' : 'opacity-0'}`} />
+                      </NextLink>
+                    )}
+
+                    {hasKmsAccess && (
+                      <NextLink 
                         href="/kms-portal" 
                         onClick={() => setShowDesktopMore(false)}
                         className={`flex items-center gap-3 px-4 py-3 rounded-2xl transition-all ${pathname === '/kms-portal' ? 'bg-orange-50 text-orange-700' : 'hover:bg-slate-50 text-slate-600'} group`}
@@ -259,7 +273,7 @@ export default function Navbar() {
                     <div className="my-2 border-t border-slate-100" />
                     
                     <button 
-                      onClick={async () => { clearStoreAccessCache(); await supabase.auth.signOut(); window.location.href = "/"; }}
+                      onClick={async () => { clearStoreAccessCache(); clearKmsAccessCache(); await supabase.auth.signOut(); window.location.href = "/"; }}
                       className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-red-50 text-slate-400 hover:text-red-600 transition-all text-left group"
                     >
                       <LogOut className="w-4 h-4 transition-colors" />
@@ -382,6 +396,18 @@ export default function Navbar() {
 
               {isBcdb && (
                 <NextLink 
+                  href="/raise-prasadam" 
+                  onClick={() => setShowMoreMenu(false)}
+                  className={`flex items-center gap-4 px-6 py-3.5 transition-all ${pathname === '/raise-prasadam' ? 'bg-orange-50/50' : 'hover:bg-slate-50'} group`}
+                >
+                  <ExternalLink className={`w-4 h-4 ${pathname === '/raise-prasadam' ? 'text-orange-600' : 'text-slate-400 group-hover:text-orange-600'} transition-colors`} />
+                  <span className={`text-[11px] font-black uppercase tracking-widest flex-1 ${pathname === '/raise-prasadam' ? 'text-orange-900' : 'text-slate-600 group-hover:text-orange-900'} transition-colors`}>ICS - Raise Prasadam Count</span>
+                  <div className={`w-1.5 h-1.5 rounded-full bg-orange-600 ${pathname === '/raise-prasadam' ? 'opacity-100' : 'opacity-0'}`} />
+                </NextLink>
+              )}
+
+              {hasKmsAccess && (
+                <NextLink 
                   href="/kms-portal" 
                   onClick={() => setShowMoreMenu(false)}
                   className={`flex items-center gap-4 px-6 py-3.5 transition-all ${pathname === '/kms-portal' ? 'bg-orange-50/50' : 'hover:bg-slate-50'} group`}
@@ -475,7 +501,7 @@ export default function Navbar() {
               <div className="my-2 mx-4 border-t border-slate-100" />
 
               <button 
-                onClick={async () => { clearStoreAccessCache(); await supabase.auth.signOut(); window.location.href = "/"; }}
+                onClick={async () => { clearStoreAccessCache(); clearKmsAccessCache(); await supabase.auth.signOut(); window.location.href = "/"; }}
                 className="flex items-center gap-4 px-6 py-3.5 hover:bg-red-50 transition-all text-left group"
               >
                 <LogOut className="w-4 h-4 text-slate-300 group-hover:text-red-500 transition-colors" />

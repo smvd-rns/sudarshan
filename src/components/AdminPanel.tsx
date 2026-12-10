@@ -23,8 +23,9 @@ import AdminPolicyManager from "./AdminPolicyManager";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import NotificationsHistoryList from "./NotificationsHistoryList";
 import StoreSyncManager from "./StoreSyncManager";
+import KmsAccessManager from "./KmsAccessManager";
 
-type ActiveView = "home" | "bc-class" | "users" | "youtube-channels" | "usage-analytics" | "attendance-machines" | "attendance-tracing" | "bcdb" | "policies" | "notifications" | "store-sync";
+type ActiveView = "home" | "bc-class" | "users" | "youtube-channels" | "usage-analytics" | "attendance-machines" | "attendance-tracing" | "bcdb" | "policies" | "notifications" | "store-sync" | "kms-access";
 
 export default function AdminPanel() {
   const searchParams = useSearchParams();
@@ -1167,6 +1168,28 @@ export default function AdminPanel() {
                       <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Synchronize users from Main DB to IDKT Store DB.</p>
                     </div>
                     <div className="flex items-center gap-2 text-teal-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                      Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
+                    </div>
+                  </div>
+                </button>
+              )}
+
+              {/* KMS Portal Access Card */}
+              {isSuperAdmin && (
+                <button
+                  onClick={() => navigateToView("kms-access")}
+                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-orange-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                >
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-orange-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-orange-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-orange-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <Shield className="w-6 h-6 sm:w-8 sm:h-8" />
+                  </div>
+                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                    <div>
+                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">KMS Access</h3>
+                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Control KMS Portal visibility for All, BCDB group, or selected email IDs.</p>
+                    </div>
+                    <div className="flex items-center gap-2 text-orange-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -3313,6 +3336,23 @@ export default function AdminPanel() {
             </div>
             
             <StoreSyncManager session={session} />
+          </div>
+        )}
+
+        {/* VIEW: KMS Portal Access */}
+        {(activeView === "kms-access" && isSuperAdmin) && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+            <div className="flex items-center gap-4 mb-8">
+              <button onClick={() => navigateToView("home")} className="p-2 sm:p-3 bg-white hover:bg-slate-50 border-2 border-slate-200 rounded-xl transition-all shadow-sm group">
+                <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 group-hover:-translate-x-1 transition-transform" />
+              </button>
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">KMS Portal Access</h2>
+                <p className="text-xs sm:text-sm text-slate-500 font-bold uppercase tracking-widest mt-1">Visibility &amp; Email Whitelist</p>
+              </div>
+            </div>
+
+            <KmsAccessManager session={session} users={users} />
           </div>
         )}
 
