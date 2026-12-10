@@ -30,7 +30,8 @@ export async function kmsProxyHandler(req: NextRequest, pathSegments: string[]) 
     const originalReferer = headers.get("referer") || "";
     try {
       const refUrl = new URL(originalReferer);
-      headers.set("referer", `https://kms.iskconpune.com${refUrl.pathname}${refUrl.search}`);
+      const upstreamPath = refUrl.pathname.replace(/^\/kms(?=\/|$)/, "") || "/";
+      headers.set("referer", `https://kms.iskconpune.com${upstreamPath}${refUrl.search}`);
     } catch {
       headers.set("referer", `https://kms.iskconpune.com/${path}`);
     }
@@ -141,6 +142,21 @@ export async function kmsProxyHandler(req: NextRequest, pathSegments: string[]) 
       html = html.replace(/url\(["']?\/(?!\/|kms\/)/gi, 'url("/kms/');
 
       return new Response(html, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: responseHeaders,
+      });
+    }
+
+    if (
+      contentType.toLowerCase().includes("javascript") ||
+      contentType.toLowerCase().includes("ecmascript")
+    ) {
+      let js = await response.text();
+      js = js.replace(/https?:\/\/kms\.iskconpune\.com\/api/gi, "/kms/api");
+      js = js.replace(/https?:\/\/kms\.iskconpune\.com/gi, "/kms");
+
+      return new Response(js, {
         status: response.status,
         statusText: response.statusText,
         headers: responseHeaders,
