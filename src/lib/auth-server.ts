@@ -107,7 +107,7 @@ export function createSessionForUser(user: LocalAuthUser): LocalSession {
 export async function getUserById(id: string): Promise<LocalAuthUser | null> {
   const res = await query<DbAuthUserRow>(
     `SELECT id, email, encrypted_password, role, raw_user_meta_data, raw_app_meta_data, created_at
-     FROM auth_backup.users WHERE id = $1 LIMIT 1`,
+     FROM sudarshan.auth_users WHERE id = $1 LIMIT 1`,
     [id]
   );
   return res.rows[0] ? toPublicUser(res.rows[0]) : null;
@@ -117,7 +117,7 @@ export async function verifyPasswordLogin(email: string, password: string): Prom
   const normalized = email.trim().toLowerCase();
   const res = await query<DbAuthUserRow>(
     `SELECT id, email, encrypted_password, role, raw_user_meta_data, raw_app_meta_data, created_at
-     FROM auth_backup.users WHERE lower(email) = $1 LIMIT 1`,
+     FROM sudarshan.auth_users WHERE lower(email) = $1 LIMIT 1`,
     [normalized]
   );
   const row = res.rows[0];
@@ -143,7 +143,7 @@ export async function createLocalUser(params: {
   const now = new Date().toISOString();
 
   const res = await query<DbAuthUserRow>(
-    `INSERT INTO auth_backup.users (
+    `INSERT INTO sudarshan.auth_users (
        id, email, encrypted_password, email_confirmed_at, role, aud,
        raw_user_meta_data, raw_app_meta_data, created_at, updated_at
      ) VALUES ($1, $2, $3, $4, 'authenticated', 'authenticated', $5::jsonb, $6::jsonb, $4, $4)
@@ -163,13 +163,13 @@ export async function createLocalUser(params: {
 export async function listLocalUsers(): Promise<LocalAuthUser[]> {
   const res = await query<DbAuthUserRow>(
     `SELECT id, email, encrypted_password, role, raw_user_meta_data, raw_app_meta_data, created_at
-     FROM auth_backup.users ORDER BY created_at DESC LIMIT 2000`
+     FROM sudarshan.auth_users ORDER BY created_at DESC LIMIT 2000`
   );
   return res.rows.map(toPublicUser);
 }
 
 export async function deleteLocalUser(id: string): Promise<void> {
-  await query(`DELETE FROM auth_backup.users WHERE id = $1`, [id]);
+  await query(`DELETE FROM sudarshan.auth_users WHERE id = $1`, [id]);
 }
 
 export async function findOrCreateGoogleUser(params: {
@@ -181,7 +181,7 @@ export async function findOrCreateGoogleUser(params: {
   const normalized = params.email.trim().toLowerCase();
   const existing = await query<DbAuthUserRow>(
     `SELECT id, email, encrypted_password, role, raw_user_meta_data, raw_app_meta_data, created_at
-     FROM auth_backup.users WHERE lower(email) = $1 LIMIT 1`,
+     FROM sudarshan.auth_users WHERE lower(email) = $1 LIMIT 1`,
     [normalized]
   );
 
@@ -200,7 +200,7 @@ export async function findOrCreateGoogleUser(params: {
     };
     const appMeta = { provider: 'google', providers: ['google'] };
     const inserted = await query<DbAuthUserRow>(
-      `INSERT INTO auth_backup.users (
+      `INSERT INTO sudarshan.auth_users (
          id, email, email_confirmed_at, role, aud,
          raw_user_meta_data, raw_app_meta_data, created_at, updated_at
        ) VALUES ($1, $2, $3, 'authenticated', 'authenticated', $4::jsonb, $5::jsonb, $3, $3)
@@ -218,7 +218,7 @@ export async function findOrCreateGoogleUser(params: {
       name: (row.raw_user_meta_data?.name as string) || params.name || '',
     };
     await query(
-      `UPDATE auth_backup.users SET raw_user_meta_data = $2::jsonb, last_sign_in_at = now(), updated_at = now() WHERE id = $1`,
+      `UPDATE sudarshan.auth_users SET raw_user_meta_data = $2::jsonb, last_sign_in_at = now(), updated_at = now() WHERE id = $1`,
       [row.id, JSON.stringify(updatedMeta)]
     );
     row = { ...row, raw_user_meta_data: updatedMeta };
@@ -252,7 +252,7 @@ export async function updateUserPassword(
   }
 
   const res = await query<{ encrypted_password: string | null; raw_app_meta_data: Record<string, unknown> | null }>(
-    `SELECT encrypted_password, raw_app_meta_data FROM auth_backup.users WHERE id = $1 LIMIT 1`,
+    `SELECT encrypted_password, raw_app_meta_data FROM sudarshan.auth_users WHERE id = $1 LIMIT 1`,
     [userId]
   );
   const row = res.rows[0];
@@ -278,7 +278,7 @@ export async function updateUserPassword(
 
   const newHash = await bcrypt.hash(newPassword, 10);
   await query(
-    `UPDATE auth_backup.users SET encrypted_password = $2, updated_at = NOW() WHERE id = $1`,
+    `UPDATE sudarshan.auth_users SET encrypted_password = $2, updated_at = NOW() WHERE id = $1`,
     [userId, newHash]
   );
 
