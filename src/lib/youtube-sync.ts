@@ -1,6 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import { supabaseYtAdmin as supabaseYt } from "./supabase-yt";
 import { safeQuery } from "./resilient-db";
+import { invalidateCache } from "./cache";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -329,6 +330,31 @@ export async function syncYouTubeChannel(channelId: string, isIncremental = fals
         metadata.playlistIndex = 0;
         nextCursor = ""; // Reset cursor for first playlist
       }
+
+      // During daily/incremental sync, also refresh playlist metadata (1 token) so new playlists & counts stay current
+      if (isIncremental && supabaseYt) {
+        try {
+          const playlistsUrl = new URL("https://www.googleapis.com/youtube/v3/playlists");
+          playlistsUrl.searchParams.set("channelId", channelId);
+          playlistsUrl.searchParams.set("part", "id,snippet,contentDetails");
+          playlistsUrl.searchParams.set("maxResults", "50");
+          const { data: pData } = await fetchFromYouTubeWithFallback(playlistsUrl);
+          const playlists = pData.items || [];
+          if (playlists.length > 0) {
+            const playlistRecords = playlists.map((pl: any) => ({
+              playlist_id: pl.id,
+              channel_id: channelId,
+              title: pl.snippet?.title,
+              thumbnail_url: pl.snippet?.thumbnails?.high?.url || pl.snippet?.thumbnails?.medium?.url,
+              video_count: pl.contentDetails?.itemCount || 0,
+              updated_at: new Date().toISOString()
+            }));
+            await supabaseYt.from("yt_playlists").upsert(playlistRecords, { onConflict: "playlist_id" });
+          }
+        } catch (plErr: any) {
+          console.warn(`[YouTube Sync] Incremental playlists refresh failed for ${channelId}:`, plErr?.message || plErr);
+        }
+      }
     } 
     // --- STAGE: PLAYLISTS ---
     else if (currentStage === 'playlists') {
@@ -452,6 +478,12 @@ export async function syncYouTubeChannel(channelId: string, isIncremental = fals
     }
 
     await supabaseYt.from("youtube_channels").update(updatePayload).eq("channel_id", channelId);
+
+    // Clear cached channel video/playlist lists so newly synced items appear immediately
+    void invalidateCache(
+      `yt:list:${channelId}::videos::50`,
+      `yt:list:${channelId}::playlists::50`
+    );
 
     return { success: true, totalSynced, hasMore, nextPageToken: nextCursor, pagesProcessed };
 

@@ -375,14 +375,14 @@ export default function StoreItemsAdmin() {
     setPage(1);
   }, [searchQuery, categoryFilter, sortBy, pageSize]);
 
-  if (authLoading || loading) return <div className="p-10 text-center"><Loader2 className="animate-spin mx-auto text-devo-500" /></div>;
+  if (authLoading || loading) return <div className="p-4 text-center"><Loader2 className="animate-spin mx-auto text-devo-500" /></div>;
 
   const canAccessAdminPanel = storeUser?.can_access_admin_panel ?? storeUser?.is_super_or_store_admin;
 
   if (!canAccessAdminPanel) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm text-center max-w-md w-full border border-slate-200">
+        <div className="bg-white p-4 rounded-2xl shadow-sm text-center max-w-md w-full border border-slate-200">
           <h2 className="text-xl font-bold text-amber-600 mb-2 font-outfit">Store Admin Access Required</h2>
           <p className="text-slate-600 text-xs sm:text-sm font-medium mb-6">
             Store Managers have access to the Approvals Queue only. This page is restricted to Store Admins.
@@ -420,7 +420,7 @@ export default function StoreItemsAdmin() {
 
       {/* Collapsible Add Item Form */}
       {isAddFormOpen && (
-        <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 mb-8 animate-in fade-in slide-in-from-top-3 duration-200">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-8 animate-in fade-in slide-in-from-top-3 duration-200">
           <h2 className="text-xl font-bold mb-6 text-slate-800 border-b border-slate-100 pb-3 flex items-center justify-between">
             <span className="flex items-center gap-2">
               <Plus className="w-5 h-5 text-devo-600" />
@@ -746,7 +746,7 @@ export default function StoreItemsAdmin() {
             })}
 
             {filteredAndSortedItems.length === 0 && (
-              <div className="p-8 text-center text-slate-400 font-medium bg-slate-50 rounded-xl border border-slate-200 text-xs">
+              <div className="p-4 text-center text-slate-400 font-medium bg-slate-50 rounded-xl border border-slate-200 text-xs">
                 {searchQuery || categoryFilter !== "All" ? "No store items match your search or filter." : "No store items found."}
               </div>
             )}
@@ -833,7 +833,7 @@ export default function StoreItemsAdmin() {
                 })}
                 {filteredAndSortedItems.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="p-12 text-center text-slate-400 font-medium">
+                    <td colSpan={5} className="p-5 text-center text-slate-400 font-medium">
                       {searchQuery || categoryFilter !== "All" ? "No store items match your search or filter." : "No store items found."}
                     </td>
                   </tr>

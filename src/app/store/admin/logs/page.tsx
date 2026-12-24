@@ -317,7 +317,7 @@ CREATE INDEX IF NOT EXISTS idx_store_activity_logs_action ON public.store_activi
   return (
     <div className="w-full pb-16">
       {/* Header */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-xs mb-6">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs mb-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5 mb-1.5">
@@ -479,18 +479,18 @@ CREATE INDEX IF NOT EXISTS idx_store_activity_logs_action ON public.store_activi
       {/* Logs Container */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center">
+          <div className="p-5 text-center">
             <RefreshCw className="w-8 h-8 text-amber-600 animate-spin mx-auto mb-3" />
             <p className="text-slate-500 text-sm font-medium">Loading store activity logs...</p>
           </div>
         ) : error && !tableMissing ? (
-          <div className="p-12 text-center">
+          <div className="p-5 text-center">
             <AlertCircle className="w-8 h-8 text-rose-500 mx-auto mb-3" />
             <p className="text-slate-800 text-sm font-bold mb-1">Failed to load logs</p>
             <p className="text-slate-500 text-xs">{error}</p>
           </div>
         ) : filteredLogs.length === 0 ? (
-          <div className="p-12 text-center">
+          <div className="p-5 text-center">
             <Activity className="w-10 h-10 text-slate-300 mx-auto mb-3" />
             <p className="text-slate-800 text-sm font-bold mb-1">No Activity Logs Found</p>
             <p className="text-slate-500 text-xs">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, User, Phone, MapPin, X, Save, CheckCircle, LogOut, Cpu, Link, Lock } from "lucide-react";
+import { Loader2, User, Phone, MapPin, X, Save, CheckCircle, LogOut, Cpu, Link, Lock, KeyRound, ChevronDown, Eye, EyeOff } from "lucide-react";
 
 interface ProfileEditProps {
   session: any;
@@ -27,6 +27,23 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+
+  // Change password states
+  const [showPasswordSection, setShowPasswordSection] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const isGoogleUser =
+    session?.user?.app_metadata?.provider === "google" ||
+    (Array.isArray(session?.user?.app_metadata?.providers) &&
+      session.user.app_metadata.providers.includes("google"));
 
   // Biometric machine mapping states
   const [machines, setMachines] = useState<any[]>([]);
@@ -167,6 +184,47 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
     }
   };
 
+  const handleChangePassword = async () => {
+    setPasswordError("");
+    setPasswordSuccess("");
+    if (newPassword.length < 6) {
+      setPasswordError("New password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      const res = await fetch("/api/auth/local", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token ? { "Authorization": `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          action: "changePassword",
+          currentPassword,
+          newPassword,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) {
+        throw new Error(json?.error?.message || "Failed to update password");
+      }
+      setPasswordSuccess("Password updated successfully!");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      setPasswordError(err?.message || "Failed to update password");
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -205,89 +263,90 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
-      <div className="bg-white w-full max-w-md rounded-[2rem] sm:rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[90vh] flex flex-col">
-        <div className="relative p-6 sm:p-10 overflow-y-auto flex-1">
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
+      <div className="bg-white w-full max-w-md rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[92vh] flex flex-col">
+        <div className="relative p-5 sm:p-6 overflow-y-auto flex-1">
           <button 
             onClick={onClose}
-            className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 text-slate-300 hover:text-devo-600 hover:bg-devo-50 rounded-full transition-all"
+            className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-devo-600 hover:bg-devo-50 rounded-full transition-all"
           >
-            <X className="w-5 h-5 sm:w-6 h-6" />
+            <X className="w-5 h-5" />
           </button>
 
-          <div className="text-center mb-6 sm:mb-8">
-            <div className="w-14 h-14 sm:w-20 sm:h-20 bg-devo-50 rounded-2xl flex items-center justify-center mx-auto mb-3 text-devo-600 shadow-inner">
-              <User className="w-7 h-7 sm:w-10 sm:h-10" />
+          <div className="flex items-center gap-3 mb-4 pr-8">
+            <div className="w-10 h-10 bg-devo-50 rounded-xl flex items-center justify-center text-devo-600 shrink-0">
+              <User className="w-5 h-5" />
             </div>
-            <h2 className="text-xl sm:text-3xl font-outfit font-black text-devo-950 tracking-tight">My Profile</h2>
-            <p className="text-slate-400 font-bold text-[10px] sm:text-sm mt-1 uppercase tracking-widest">Account Settings</p>
+            <div>
+              <h2 className="text-lg sm:text-xl font-outfit font-black text-devo-950 tracking-tight leading-tight">My Profile</h2>
+              <p className="text-slate-400 font-bold text-[10px] uppercase tracking-widest">Account Settings</p>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-3.5">
             {error && (
-              <div className="p-3 sm:p-4 bg-red-50 text-red-700 text-[10px] sm:text-xs font-bold rounded-xl border border-red-100 animate-shake">
+              <div className="p-2.5 bg-red-50 text-red-700 text-xs font-bold rounded-xl border border-red-100 animate-shake">
                 {error}
               </div>
             )}
 
             {success && (
-              <div className="p-3 sm:p-4 bg-green-50 text-green-700 text-[10px] sm:text-xs font-bold rounded-xl border border-green-100 flex items-center gap-2">
+              <div className="p-2.5 bg-green-50 text-green-700 text-xs font-bold rounded-xl border border-green-100 flex items-center gap-2">
                 <CheckCircle className="w-4 h-4" /> Profile updated successfully!
               </div>
             )}
 
-            <div className="space-y-3 sm:space-y-4">
+            <div className="space-y-2.5">
               <div className="relative group">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-300 group-focus-within:text-devo-500 transition-colors" />
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-devo-500 transition-colors" />
                 <input 
                   type="text" 
                   required
                   placeholder="Full Name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-10 sm:pl-12 pr-6 py-3 sm:py-4 bg-slate-50/50 border-2 border-slate-100 focus:border-devo-500 focus:bg-white rounded-xl sm:rounded-2xl outline-none font-bold text-sm sm:text-base transition-all placeholder:text-slate-300"
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-200 focus:border-devo-500 focus:bg-white rounded-xl outline-none font-bold text-sm transition-all placeholder:text-slate-400"
                 />
               </div>
 
-              <div className="relative group">
-                <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-300 group-focus-within:text-devo-500 transition-colors" />
-                <input 
-                  type="tel" 
-                  required
-                  placeholder="Mobile Number"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  className="w-full pl-10 sm:pl-12 pr-6 py-3 sm:py-4 bg-slate-50/50 border-2 border-slate-100 focus:border-devo-500 focus:bg-white rounded-xl sm:rounded-2xl outline-none font-bold text-sm sm:text-base transition-all placeholder:text-slate-300"
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="relative group">
+                  <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-devo-500 transition-colors" />
+                  <input 
+                    type="tel" 
+                    required
+                    placeholder="Mobile Number"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value)}
+                    className="w-full pl-10 pr-3 py-2.5 bg-slate-50/70 border border-slate-200 focus:border-devo-500 focus:bg-white rounded-xl outline-none font-bold text-sm transition-all placeholder:text-slate-400"
+                  />
+                </div>
 
-              <div className="relative group">
-                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-300 group-focus-within:text-devo-500 transition-colors" />
-                <input 
-                  type="text" 
-                  required
-                  placeholder="Temple / Center Name"
-                  value={temple}
-                  onChange={(e) => setTemple(e.target.value)}
-                  className="w-full pl-10 sm:pl-12 pr-6 py-3 sm:py-4 bg-slate-50/50 border-2 border-slate-100 focus:border-devo-500 focus:bg-white rounded-xl sm:rounded-2xl outline-none font-bold text-sm sm:text-base transition-all placeholder:text-slate-300"
-                />
+                <div className="relative group">
+                  <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-devo-500 transition-colors" />
+                  <input 
+                    type="text" 
+                    required
+                    placeholder="Temple / Center Name"
+                    value={temple}
+                    onChange={(e) => setTemple(e.target.value)}
+                    className="w-full pl-10 pr-3 py-2.5 bg-slate-50/70 border border-slate-200 focus:border-devo-500 focus:bg-white rounded-xl outline-none font-bold text-sm transition-all placeholder:text-slate-400"
+                  />
+                </div>
               </div>
             </div>
 
             {isBcdb && (isBcdbVerified || loadingMachines) && (
-              <div className="pt-4 border-t border-slate-100 space-y-4">
-                <div>
-                  <h3 className="text-xs font-outfit font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                    <Cpu className="w-4 h-4 text-devo-500" />
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[11px] font-outfit font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-devo-500" />
                     Biometric Machine Mapping
                   </h3>
-                  <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mt-1">
-                    Link your physical machine ID for attendance recording
-                  </p>
                 </div>
 
                 {loadingMachines ? (
-                  <div className="flex items-center justify-center py-4 gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                  <div className="flex items-center justify-center py-2.5 gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-devo-500" />
                     Loading machines...
                   </div>
@@ -296,7 +355,7 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
                     No active physical machines found.
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {machines.map((machine) => {
                       const existing = mappings.find(m => m.machine_id === machine.id);
                       const isMapped = !!existing;
@@ -305,32 +364,32 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
                       const isSubmitting = submittingMachines[machine.id];
 
                       return (
-                        <div key={machine.id} className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-black text-slate-700 truncate max-w-[200px]" title={machine.description}>
+                        <div key={machine.id} className="p-2.5 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-black text-slate-700 truncate" title={machine.description}>
                               {machine.description}
                             </span>
                             {isMapped ? (
-                              <span className="flex items-center gap-1 text-[9px] font-black text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                              <span className="flex items-center gap-1 text-[9px] font-black text-green-700 bg-green-50 border border-green-200 px-1.5 py-0.5 rounded-full uppercase tracking-wider shrink-0">
                                 <Lock className="w-2.5 h-2.5" /> Mapped
                               </span>
                             ) : (
-                              <span className="text-[9px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                              <span className="text-[9px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full uppercase tracking-wider shrink-0">
                                 Unlinked
                               </span>
                             )}
                           </div>
 
-                          <div className="flex gap-2">
+                          <div className="flex gap-1.5">
                             <input
                               type="text"
                               disabled={isMapped || isSubmitting}
-                              placeholder={isMapped ? "Mapped ID" : "Enter Machine ID (e.g. 104)"}
+                              placeholder={isMapped ? "Mapped ID" : "Machine ID"}
                               value={zkUserId}
                               onChange={(e) => setMachineInputs(prev => ({ ...prev, [machine.id]: e.target.value }))}
-                              className={`flex-1 px-3 py-2 border rounded-xl outline-none font-bold text-xs transition-all ${
+                              className={`flex-1 min-w-0 px-2.5 py-1.5 border rounded-lg outline-none font-bold text-xs transition-all ${
                                 isMapped
-                                  ? "bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed"
+                                  ? "bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed"
                                   : "bg-white border-slate-200 focus:border-devo-500 placeholder:text-slate-300"
                               }`}
                             />
@@ -339,7 +398,7 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
                                 type="button"
                                 disabled={isSubmitting || !zkUserId.trim()}
                                 onClick={() => handleLinkMachine(machine.id)}
-                                className="px-3 bg-devo-600 hover:bg-devo-700 text-white font-black text-[10px] rounded-xl uppercase tracking-wider disabled:bg-slate-200 disabled:text-slate-400 active:scale-95 transition-all flex items-center gap-1"
+                                className="px-2.5 bg-devo-600 hover:bg-devo-700 text-white font-black text-[10px] rounded-lg uppercase tracking-wider disabled:bg-slate-200 disabled:text-slate-400 active:scale-95 transition-all flex items-center gap-1 shrink-0"
                               >
                                 {isSubmitting ? (
                                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -364,14 +423,117 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
               </div>
             )}
 
-            <button 
-              disabled={isSubmitting || success}
-              className="w-full bg-gradient-to-r from-devo-600 to-devo-800 hover:from-devo-700 hover:to-black text-white font-black py-4 sm:py-5 rounded-xl sm:rounded-2xl shadow-xl shadow-devo-100 active:scale-95 transition-all flex items-center justify-center gap-3 tracking-widest uppercase text-[10px] sm:text-xs"
-            >
-              {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Save className="w-4 h-4 sm:w-5 sm:h-5" /> Save Changes</>}
-            </button>
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPasswordSection(prev => !prev);
+                  setPasswordError("");
+                  setPasswordSuccess("");
+                }}
+                className="w-full flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-slate-50 text-slate-700 transition-colors"
+              >
+                <span className="text-[11px] font-outfit font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-devo-500" />
+                  Change Password
+                </span>
+                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${showPasswordSection ? "rotate-180" : ""}`} />
+              </button>
 
-            <div className="pt-4 border-t border-slate-100 flex justify-center">
+              {showPasswordSection && (
+                <div className="mt-2 p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2">
+                  {passwordError && (
+                    <p className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-100 px-2.5 py-1.5 rounded-lg">
+                      {passwordError}
+                    </p>
+                  )}
+                  {passwordSuccess && (
+                    <p className="text-[11px] font-bold text-green-700 bg-green-50 border border-green-100 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5">
+                      <CheckCircle className="w-3.5 h-3.5" /> {passwordSuccess}
+                    </p>
+                  )}
+                  {isGoogleUser ? (
+                    <p className="text-[11px] font-semibold text-slate-500 px-0.5">
+                      Signed in with Google — enter a new password below to set/update it.
+                    </p>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type={showCurrentPassword ? "text" : "password"}
+                        placeholder="Current Password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        autoComplete="current-password"
+                        className="w-full pl-3 pr-9 py-2 bg-white border border-slate-200 focus:border-devo-500 rounded-lg outline-none font-semibold text-xs placeholder:text-slate-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword(prev => !prev)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        title={showCurrentPassword ? "Hide password" : "Show password"}
+                      >
+                        {showCurrentPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="relative">
+                      <input
+                        type={showNewPassword ? "text" : "password"}
+                        placeholder="New Password (min 6)"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        autoComplete="new-password"
+                        className="w-full pl-3 pr-9 py-2 bg-white border border-slate-200 focus:border-devo-500 rounded-lg outline-none font-semibold text-xs placeholder:text-slate-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(prev => !prev)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        title={showNewPassword ? "Hide password" : "Show password"}
+                      >
+                        {showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showConfirmPassword ? "text" : "password"}
+                        placeholder="Confirm New Password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                        className="w-full pl-3 pr-9 py-2 bg-white border border-slate-200 focus:border-devo-500 rounded-lg outline-none font-semibold text-xs placeholder:text-slate-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(prev => !prev)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        title={showConfirmPassword ? "Hide password" : "Show password"}
+                      >
+                        {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={passwordLoading || !newPassword || !confirmPassword}
+                    onClick={handleChangePassword}
+                    className="w-full py-2 bg-slate-800 hover:bg-black disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-[10px] uppercase tracking-wider rounded-lg transition-all flex items-center justify-center gap-1.5"
+                  >
+                    {passwordLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Update Password"}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 flex items-center gap-2.5">
+              <button 
+                disabled={isSubmitting || success}
+                className="flex-1 bg-gradient-to-r from-devo-600 to-devo-800 hover:from-devo-700 hover:to-black text-white font-black py-3 rounded-xl shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 tracking-wider uppercase text-xs"
+              >
+                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" /> Save Changes</>}
+              </button>
+
               <button 
                 type="button"
                 onClick={async () => { 
@@ -379,9 +541,10 @@ export default function ProfileEdit({ session, profile, isBcdb, onUpdate, onClos
                   await supabase.auth.signOut(); 
                   window.location.href = "/"; 
                 }}
-                className="text-red-400 hover:text-red-600 font-black text-[9px] sm:text-[10px] uppercase tracking-[0.2em] flex items-center gap-2 hover:scale-105 transition-all"
+                className="px-3.5 py-3 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-600 font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 transition-all shrink-0"
+                title="Sign Out"
               >
-                <LogOut className="w-3 h-3 sm:w-4 h-4" /> Sign Out
+                <LogOut className="w-3.5 h-3.5" /> Sign Out
               </button>
             </div>
           </form>

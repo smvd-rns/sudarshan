@@ -3,6 +3,7 @@ import { supabaseIdktAdmin } from '@/lib/supabaseIdkt';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getUserFromToken } from '@/lib/auth-utils';
 import { logStoreActivity } from '@/lib/store-logger';
+import { getCached, invalidateCache } from '@/lib/cache';
 
 const adminCheckCache = new Map<string, { isAdmin: boolean; timestamp: number }>();
 
@@ -45,15 +46,20 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const includeUnavailable = searchParams.get('all') === 'true';
 
-  let query = supabaseIdktAdmin!
-    .from('store_items')
-    .select('*')
-    .order('item_code', { ascending: true });
+  let result = await getCached<any[]>(
+    "store:items:all",
+    async () => {
+      const { data, error } = await supabaseIdktAdmin!
+        .from('store_items')
+        .select('*')
+        .order('item_code', { ascending: true });
+      if (error) throw error;
+      return data || [];
+    },
+    300 // 5 minutes in-memory cache
+  ).catch(() => null);
 
-  const { data, error } = await query;
-  if (error) return NextResponse.json({ error: "Failed to fetch" }, { status: 500 });
-
-  let result = data || [];
+  if (!result) return NextResponse.json({ error: "Failed to fetch" }, { status: 500 });
 
   // Determine user permissions and role
   let isStoreAdminOrManager = false;
@@ -198,6 +204,7 @@ export async function POST(request: Request) {
       metadata: { item_id: data?.id, item_code, item_name, cost, category }
     }).catch(() => {});
 
+    void invalidateCache("store:items:all");
     return NextResponse.json(data);
   } catch (err) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -267,6 +274,7 @@ export async function PUT(request: Request) {
       metadata: { item_id: id, item_code, item_name, cost, category }
     }).catch(() => {});
 
+    void invalidateCache("store:items:all");
     return NextResponse.json(data);
   } catch (err) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -307,6 +315,7 @@ export async function DELETE(request: Request) {
       metadata: { item_id: id }
     }).catch(() => {});
 
+    void invalidateCache("store:items:all");
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

@@ -15,7 +15,7 @@ export default function LoginPage() {
     // If already logged in, redirect home
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        router.push("/");
+        window.location.replace("/");
       } else {
         setChecking(false);
       }
@@ -23,7 +23,7 @@ export default function LoginPage() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
-        router.push("/");
+        window.location.replace("/");
       }
     });
 

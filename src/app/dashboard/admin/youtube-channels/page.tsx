@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { Search, Plus, Trash2, Edit3, Globe, Save, RefreshCw, Upload, X, Check, Zap, CheckCircle2, AlertCircle } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -215,7 +215,7 @@ export default function YouTubeAdmin() {
   };
 
   return (
-    <div className="p-8 max-w-6xl mx-auto space-y-8 bg-slate-50 min-h-screen">
+    <div className="p-4 max-w-6xl mx-auto space-y-4 bg-slate-50 min-h-screen">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-200 gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-800 tracking-tight">YouTube Hub Manager</h1>
@@ -309,7 +309,7 @@ export default function YouTubeAdmin() {
               <button onClick={() => setModalOpen(false)} className="p-2 hover:bg-slate-50 rounded-lg text-slate-400"><X className="w-5 h-5" /></button>
             </div>
             
-            <div className="p-8 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
+            <div className="p-4 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">YouTube Channel ID</label>
                 <div className="flex gap-2">

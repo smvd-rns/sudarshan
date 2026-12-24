@@ -153,17 +153,36 @@ export default function StoreRequest() {
 
   const canAccessAdminTools = !!(storeUser?.is_super_or_store_admin || storeUser?.is_store_admin || storeUser?.can_access_approvals || storeUser?.is_store_manager);
 
+  const itemsFetchedRef = useRef(false);
+  const usersFetchedRef = useRef(false);
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) {
-        fetchItems(session.access_token);
-        if (canAccessAdminTools) {
-          fetchUsers(session.access_token);
+    // Hydrate cached catalog immediately for 0ms render
+    try {
+      const cached = localStorage.getItem("samvardhan_items_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed?.data) && parsed.data.length > 0) {
+          setItems(parsed.data);
         }
       }
+    } catch {}
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      if (session && !itemsFetchedRef.current) {
+        itemsFetchedRef.current = true;
+        fetchItems(session.access_token);
+      }
     });
-  }, [canAccessAdminTools]);
+  }, []);
+
+  useEffect(() => {
+    if (canAccessAdminTools && session?.access_token && !usersFetchedRef.current) {
+      usersFetchedRef.current = true;
+      fetchUsers(session.access_token);
+    }
+  }, [canAccessAdminTools, session?.access_token]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -182,6 +201,9 @@ export default function StoreRequest() {
     if (res.ok) {
       const data = await res.json();
       setItems(data);
+      try {
+        localStorage.setItem("samvardhan_items_v1", JSON.stringify({ data, ts: Date.now() }));
+      } catch {}
     }
   };
 

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import { supabaseYt } from "@/lib/supabase-yt";
 import { redis } from "@/lib/redis";
-import { getCached, CacheKeys } from "@/lib/cache";
+import { getCached, warmCache, CacheKeys } from "@/lib/cache";
 import { getUserFromToken } from "@/lib/auth-utils";
 
 
@@ -11,6 +11,431 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PU
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 const CACHE_SECONDS = 1800; // 30 minutes
+const BG_REFRESH_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
+const lastBgRefresh = new Map<string, number>();
+
+async function refreshChannelPage1InBackground(
+  channelId: string,
+  channelTitle: string,
+  channelLogo: string,
+  maxResults: number,
+  cacheKey: string
+) {
+  const now = Date.now();
+  const last = lastBgRefresh.get(channelId) || 0;
+  if (now - last < BG_REFRESH_COOLDOWN_MS) return;
+  lastBgRefresh.set(channelId, now);
+
+  try {
+    const channelUrl = new URL("https://www.googleapis.com/youtube/v3/channels");
+    channelUrl.searchParams.set("id", channelId);
+    channelUrl.searchParams.set("part", "snippet,contentDetails");
+
+    const { data: cData } = await fetchFromYouTubeWithFallback(channelUrl);
+    const channelItem = cData.items?.[0];
+    const uploadsId = channelItem?.contentDetails?.relatedPlaylists?.uploads;
+    if (!uploadsId) return;
+
+    let resolvedTitle = channelTitle;
+    let resolvedLogo = channelLogo;
+    if (channelItem?.snippet) {
+      if (!resolvedTitle && channelItem.snippet.title) resolvedTitle = channelItem.snippet.title;
+      if (!resolvedLogo && channelItem.snippet.thumbnails) {
+        resolvedLogo =
+          channelItem.snippet.thumbnails.high?.url ||
+          channelItem.snippet.thumbnails.medium?.url ||
+          channelItem.snippet.thumbnails.default?.url || "";
+      }
+    }
+
+    const apiUrl = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+    apiUrl.searchParams.set("playlistId", uploadsId);
+    apiUrl.searchParams.set("part", "snippet,contentDetails");
+    apiUrl.searchParams.set("maxResults", String(maxResults));
+
+    const { data } = await fetchFromYouTubeWithFallback(apiUrl);
+    const mappedItems = (data.items ?? [])
+      .map((item: any) => {
+        const snippet = item.snippet;
+        if (!snippet) return null;
+        const title = snippet.title ?? "";
+        if (title === "Private video" || title === "Deleted video") return null;
+        const id = item.id?.videoId ?? snippet.resourceId?.videoId ?? (typeof item.id === "string" ? item.id : item.id?.videoId);
+        if (!id || id.length !== 11) return null;
+        const isLiveNow = snippet.liveBroadcastContent === "live" || snippet.liveBroadcastContent === "completed" || snippet.liveBroadcastContent === "upcoming";
+        return {
+          id,
+          title: title || "Untitled",
+          thumbnail: snippet.thumbnails?.maxres?.url ??
+            snippet.thumbnails?.high?.url ??
+            snippet.thumbnails?.medium?.url ??
+            `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+          date: snippet.publishedAt ? formatRelativeDate(snippet.publishedAt) : "",
+          published: snippet.publishedAt ?? "",
+          type: isLiveNow ? "live" : "video",
+          playlistCount: item.contentDetails?.itemCount,
+        };
+      })
+      .filter(Boolean);
+
+    if (mappedItems.length > 0) {
+      const dbRecords = mappedItems.map((item: any) => ({
+        video_id: item.id,
+        channel_id: channelId,
+        title: item.title,
+        description: "",
+        thumbnail_url: item.thumbnail,
+        published_at: item.published,
+        kind: "video",
+        updated_at: new Date().toISOString()
+      }));
+
+      const { error } = await supabaseYt.from("yt_videos")
+        .upsert(dbRecords, { onConflict: "video_id", ignoreDuplicates: true });
+      if (error) {
+        console.error("[Real-Time Sync] Background refresh upsert failed:", error.message);
+      }
+
+      const nextToken = mappedItems.length === maxResults
+        ? String(maxResults) + (data.nextPageToken ? ":" + data.nextPageToken : "")
+        : "";
+      await warmCache(cacheKey, {
+        items: mappedItems,
+        nextPageToken: nextToken,
+        channelTitle: resolvedTitle,
+        channelLogo: resolvedLogo,
+      }, 600);
+    }
+  } catch (err: any) {
+    console.warn("[Real-Time Sync] Background refresh skipped:", err?.message || err);
+  }
+}
+
+/**
+ * 0-API-Token Live Stream Detector:
+ * Uses youtube-nocookie.com's public browse endpoint (which works even when
+ * www.youtube.com is blocked on filtered networks) and parses both
+ * lockupViewModel and videoRenderer nodes for active LIVE streams.
+ */
+async function fetchLiveStreamsFree(channelId: string): Promise<VideoItem[]> {
+  try {
+    const res = await fetch("https://www.youtube-nocookie.com/youtubei/v1/browse?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      },
+      body: JSON.stringify({
+        context: { client: { clientName: "WEB", clientVersion: "2.20240401.00.00", hl: "en", gl: "US" } },
+        browseId: channelId,
+        params: "EgZzdHJlYW1z8gYECgJ6AA==",
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (!res.ok) return [];
+    const data = await res.json();
+    const liveItems: VideoItem[] = [];
+    const seenIds = new Set<string>();
+
+    const visit = (node: any) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) visit(item);
+        return;
+      }
+
+      // 1. Modern YouTube lockupViewModel
+      const lvm = node.lockupViewModel;
+      if (lvm && typeof lvm.contentId === "string" && lvm.contentId.length === 11) {
+        const overlays = lvm.contentImage?.thumbnailViewModel?.overlays;
+        const isLiveLockup = Array.isArray(overlays) && overlays.some((ov: any) =>
+          Array.isArray(ov?.thumbnailBottomOverlayViewModel?.badges) &&
+          ov.thumbnailBottomOverlayViewModel.badges.some(
+            (b: any) =>
+              b?.thumbnailBadgeViewModel?.badgeStyle === "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE" ||
+              String(b?.thumbnailBadgeViewModel?.text || "").toUpperCase() === "LIVE"
+          )
+        );
+
+        if (isLiveLockup && !seenIds.has(lvm.contentId)) {
+          seenIds.add(lvm.contentId);
+          const title = lvm.metadata?.lockupMetadataViewModel?.title?.content || "Live Stream";
+          const sources = lvm.contentImage?.thumbnailViewModel?.image?.sources;
+          const thumbnail =
+            (Array.isArray(sources) && sources.length > 0 ? sources[sources.length - 1]?.url : null) ||
+            `https://i.ytimg.com/vi/${lvm.contentId}/hqdefault.jpg`;
+
+          liveItems.push({
+            id: lvm.contentId,
+            title,
+            thumbnail,
+            date: "Live Now",
+            published: new Date().toISOString(),
+            type: "live",
+          });
+        }
+      }
+
+      // 2. Legacy videoRenderer / gridVideoRenderer
+      const vr = node.videoRenderer || node.gridVideoRenderer;
+      if (vr && typeof vr.videoId === "string" && vr.videoId.length === 11) {
+        const hasLiveOverlay = Array.isArray(vr.thumbnailOverlays) && vr.thumbnailOverlays.some(
+          (o: any) => o?.thumbnailOverlayTimeStatusRenderer?.style === "LIVE"
+        );
+        const hasLiveBadge = Array.isArray(vr.badges) && vr.badges.some(
+          (b: any) =>
+            b?.metadataBadgeRenderer?.style === "BADGE_STYLE_TYPE_LIVE_NOW" ||
+            String(b?.metadataBadgeRenderer?.label || "").toUpperCase() === "LIVE"
+        );
+        const viewText =
+          vr.viewCountText?.runs?.map((r: any) => r.text).join("") ||
+          vr.viewCountText?.simpleText ||
+          "";
+        const isWatchingNow = /watching/i.test(viewText);
+
+        if ((hasLiveOverlay || hasLiveBadge || isWatchingNow) && !seenIds.has(vr.videoId)) {
+          seenIds.add(vr.videoId);
+          const title =
+            vr.title?.runs?.map((r: any) => r.text).join("") ||
+            vr.title?.simpleText ||
+            "Live Stream";
+          const thumbs = vr.thumbnail?.thumbnails;
+          const thumbnail =
+            (Array.isArray(thumbs) && thumbs.length > 0 ? thumbs[thumbs.length - 1]?.url : null) ||
+            `https://i.ytimg.com/vi/${vr.videoId}/hqdefault.jpg`;
+
+          liveItems.push({
+            id: vr.videoId,
+            title,
+            thumbnail,
+            date: viewText ? viewText.trim() : "Live Now",
+            published: new Date().toISOString(),
+            type: "live",
+          });
+        }
+      }
+
+      for (const key of Object.keys(node)) {
+        visit(node[key]);
+      }
+    };
+
+    visit(data);
+    return liveItems;
+  } catch (err: any) {
+    console.warn(`[Live Free Fetch] Failed for ${channelId}:`, err?.message || err);
+    return [];
+  }
+}
+
+/**
+ * 0-API-Token Shorts Fetcher:
+ * Fetches the channel's official Shorts tab via youtube-nocookie.com's browse API
+ * so only genuine YouTube Shorts are returned (no long videos).
+ */
+async function fetchChannelShortsFree(channelId: string): Promise<VideoItem[]> {
+  try {
+    const res = await fetch("https://www.youtube-nocookie.com/youtubei/v1/browse?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      },
+      body: JSON.stringify({
+        context: { client: { clientName: "WEB", clientVersion: "2.20240401.00.00", hl: "en", gl: "US" } },
+        browseId: channelId,
+        params: "EgZzaG9ydHPyBgUKA5oBAA==",
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (!res.ok) return [];
+    const data = await res.json();
+    const shortItems: VideoItem[] = [];
+    const seenIds = new Set<string>();
+
+    const visit = (node: any) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) visit(item);
+        return;
+      }
+
+      const sl = node.shortsLockupViewModel;
+      if (sl) {
+        const videoId =
+          sl.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId ||
+          (typeof sl.entityId === "string" ? sl.entityId.replace("shorts-shelf-item-", "") : "");
+
+        if (typeof videoId === "string" && videoId.length === 11 && !seenIds.has(videoId)) {
+          seenIds.add(videoId);
+          const rawA11y = typeof sl.accessibilityText === "string" ? sl.accessibilityText : "";
+          const cleanA11yTitle = rawA11y.replace(/,\s*[\d,.]+[KMB]?\s*views?\s*-\s*play Short$/i, "").trim();
+          const title =
+            sl.overlayMetadata?.primaryText?.content ||
+            cleanA11yTitle ||
+            "YouTube Short";
+          const viewsText = sl.overlayMetadata?.secondaryText?.content || "";
+          const reelThumbs = sl.onTap?.innertubeCommand?.reelWatchEndpoint?.thumbnail?.thumbnails;
+          const cardSources = sl.thumbnail?.sources;
+          const thumbnail =
+            (Array.isArray(reelThumbs) && reelThumbs.length > 0 ? reelThumbs[reelThumbs.length - 1]?.url : null) ||
+            (Array.isArray(cardSources) && cardSources.length > 0 ? cardSources[cardSources.length - 1]?.url : null) ||
+            `https://i.ytimg.com/vi/${videoId}/frame0.jpg`;
+
+          shortItems.push({
+            id: videoId,
+            title,
+            thumbnail,
+            date: viewsText || "Short",
+            published: "",
+            type: "short",
+          });
+        }
+      }
+
+      for (const key of Object.keys(node)) {
+        visit(node[key]);
+      }
+    };
+
+    visit(data);
+    return shortItems;
+  } catch (err: any) {
+    console.warn(`[Shorts Free Fetch] Failed for ${channelId}:`, err?.message || err);
+    return [];
+  }
+}
+
+/**
+ * 0-API-Token Playlists Fetcher:
+ * Fetches the channel's live Playlists tab via youtube-nocookie.com's browse API
+ * without consuming any YouTube Data API quota.
+ */
+async function fetchChannelPlaylistsFree(
+  channelId: string,
+  continuationToken?: string
+): Promise<{ items: any[]; nextContinuationToken: string }> {
+  try {
+    const payload = continuationToken
+      ? {
+          context: { client: { clientName: "WEB", clientVersion: "2.20240401.00.00", hl: "en", gl: "US" } },
+          continuation: continuationToken,
+        }
+      : {
+          context: { client: { clientName: "WEB", clientVersion: "2.20240401.00.00", hl: "en", gl: "US" } },
+          browseId: channelId,
+          params: "EglwbGF5bGlzdHPyBgoKCEIGCgIQaCIA",
+        };
+
+    const res = await fetch("https://www.youtube-nocookie.com/youtubei/v1/browse?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (!res.ok) return { items: [], nextContinuationToken: "" };
+    const data = await res.json();
+    const playlistItems: any[] = [];
+    const seenIds = new Set<string>();
+    let nextContinuationToken = "";
+
+    const parseCount = (text?: string): number => {
+      if (!text) return 0;
+      const m = text.replace(/,/g, "").match(/\d+/);
+      return m ? parseInt(m[0], 10) : 0;
+    };
+
+    const visit = (node: any) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) visit(item);
+        return;
+      }
+
+      // Capture continuation token for Load More
+      const contToken = node.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+      if (typeof contToken === "string" && contToken && !nextContinuationToken) {
+        nextContinuationToken = contToken;
+      }
+
+      // 1. Modern YouTube lockupViewModel (playlist)
+      const lvm = node.lockupViewModel;
+      if (lvm && lvm.contentType === "LOCKUP_CONTENT_TYPE_PLAYLIST" && typeof lvm.contentId === "string" && lvm.contentId && !seenIds.has(lvm.contentId)) {
+        seenIds.add(lvm.contentId);
+        const title = lvm.metadata?.lockupMetadataViewModel?.title?.content || "Untitled Playlist";
+        const sources =
+          lvm.contentImage?.collectionThumbnailViewModel?.primaryThumbnail?.thumbnailViewModel?.image?.sources ||
+          lvm.contentImage?.thumbnailViewModel?.image?.sources;
+        const thumbnail =
+          (Array.isArray(sources) && sources.length > 0 ? sources[sources.length - 1]?.url : null) || "";
+        const badgeText =
+          lvm.contentImage?.collectionThumbnailViewModel?.primaryThumbnail?.thumbnailViewModel?.overlays?.[0]
+            ?.thumbnailOverlayBadgeViewModel?.thumbnailBadges?.[0]?.thumbnailBadgeViewModel?.text || "";
+        const metaRows = lvm.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows || [];
+        const metaTexts: string[] = Array.isArray(metaRows)
+          ? metaRows.flatMap((r: any) => (r?.metadataParts || []).map((p: any) => p?.text?.content)).filter(Boolean)
+          : [];
+        const updatedText = metaTexts.find((t: string) => /updated|ago|today|yesterday/i.test(t)) || "";
+
+        playlistItems.push({
+          id: lvm.contentId,
+          title,
+          thumbnail,
+          date: updatedText,
+          published: "",
+          type: "playlist",
+          playlistCount: parseCount(badgeText),
+        });
+      }
+
+      // 2. Legacy gridPlaylistRenderer / playlistRenderer
+      const gpl = node.gridPlaylistRenderer || node.playlistRenderer;
+      if (gpl && typeof gpl.playlistId === "string" && gpl.playlistId && !seenIds.has(gpl.playlistId)) {
+        seenIds.add(gpl.playlistId);
+        const title =
+          gpl.title?.runs?.map((r: any) => r.text).join("") ||
+          gpl.title?.simpleText ||
+          "Untitled Playlist";
+        const thumbs = gpl.thumbnail?.thumbnails || gpl.thumbnails?.[0]?.thumbnails;
+        const thumbnail =
+          (Array.isArray(thumbs) && thumbs.length > 0 ? thumbs[thumbs.length - 1]?.url : null) || "";
+        const countText =
+          gpl.videoCountText?.runs?.map((r: any) => r.text).join("") ||
+          gpl.videoCountShortText?.simpleText ||
+          "";
+
+        playlistItems.push({
+          id: gpl.playlistId,
+          title,
+          thumbnail,
+          date: "",
+          published: "",
+          type: "playlist",
+          playlistCount: parseCount(countText),
+        });
+      }
+
+      for (const key of Object.keys(node)) {
+        visit(node[key]);
+      }
+    };
+
+    visit(data);
+    return { items: playlistItems, nextContinuationToken };
+  } catch (err: any) {
+    console.warn(`[Playlists Free Fetch] Failed for ${channelId}:`, err?.message || err);
+    return { items: [], nextContinuationToken: "" };
+  }
+}
 
 interface VideoItem {
   id: string;
@@ -215,6 +640,7 @@ export async function GET(request: NextRequest) {
 
   let channelTitle = "";
   let channelLogo = "";
+  let isPrivateChannel = false;
 
   try {
     // Step 1: If we have a channelId, get basic info and check privacy
@@ -236,6 +662,7 @@ export async function GET(request: NextRequest) {
       if (channelMeta) {
         channelTitle = channelMeta.name || "";
         channelLogo = channelMeta.custom_logo || "";
+        isPrivateChannel = channelMeta.visibility === "private";
 
         if (channelMeta.visibility === 'private') {
           let hasAccess = false;
@@ -282,15 +709,150 @@ export async function GET(request: NextRequest) {
     const cacheKey = `yt:list:${channelId ?? ""}:${playlistId ?? ""}:${type}:${pageToken}:${maxResults}`;
     // Live streams must always be real-time — never cache the live tab
     const isLiveTab = type === "live" && !playlistId;
-    if (redis && !isLiveTab) {
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-          console.log(`[YouTube Cache] Serving cached result from Redis for key: ${cacheKey}`);
-          return NextResponse.json(cached);
+    const responseCacheControl = isLiveTab
+      ? "no-store"
+      : isPrivateChannel
+        ? "private, max-age=60"
+        : `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=300`;
+
+    // Live tab: 0-API-token check against YouTube's public /streams page (cached 60s)
+    if (isLiveTab && channelId) {
+      const liveItems = await getCached(
+        `yt:live:free:${channelId}`,
+        () => fetchLiveStreamsFree(channelId),
+        60
+      );
+      return NextResponse.json(
+        {
+          items: liveItems,
+          nextPageToken: "",
+          channelTitle,
+          channelLogo,
+        },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    // Shorts tab (Page 1): 0-API-token official YouTube Shorts tab via youtube-nocookie.com (cached 10 min)
+    if (type === "shorts" && !playlistId && channelId && (!pageToken || pageToken === "undefined" || pageToken === "null")) {
+      const freeShorts = await getCached(
+        `yt:shorts:free:${channelId}`,
+        () => fetchChannelShortsFree(channelId),
+        600
+      );
+      if (freeShorts.length > 0) {
+        // Persist verified real Shorts to DB in background so fallback always has clean Shorts
+        const shortRecords = freeShorts.map((item) => ({
+          video_id: item.id,
+          channel_id: channelId,
+          title: item.title,
+          thumbnail_url: item.thumbnail,
+          kind: "short",
+          is_short: true,
+          updated_at: new Date().toISOString(),
+        }));
+        void (async () => {
+          try {
+            const { error } = await supabaseYt
+              .from("yt_videos")
+              .upsert(shortRecords, { onConflict: "video_id" });
+            if (error) console.warn("[Shorts DB Sync] Upsert warning:", error.message);
+          } catch (err: any) {
+            console.warn("[Shorts DB Sync] Error:", err?.message || err);
+          }
+        })();
+
+        return NextResponse.json(
+          {
+            items: freeShorts,
+            nextPageToken: "",
+            channelTitle,
+            channelLogo,
+          },
+          { headers: { "Cache-Control": responseCacheControl } }
+        );
+      }
+    }
+
+    // Playlists tab (Page 1 & continuation pages): 0-API-token live YouTube Playlists tab via youtube-nocookie.com (cached 10 min) + DB upsert
+    const isPlaylistsFirstPage = !pageToken || pageToken === "undefined" || pageToken === "null";
+    const isPlaylistsContPage = pageToken.startsWith("ytc:");
+    if (type === "playlists" && !playlistId && channelId && (isPlaylistsFirstPage || isPlaylistsContPage)) {
+      const contToken = isPlaylistsContPage ? pageToken.slice(4) : undefined;
+      const { items: freePlaylists, nextContinuationToken } = await getCached(
+        `yt:playlists:free:${channelId}:${contToken || "p1"}`,
+        () => fetchChannelPlaylistsFree(channelId, contToken),
+        600
+      );
+      if (freePlaylists.length > 0) {
+        // Enrich dates from yt_playlists (created_at / updated_at) where available
+        try {
+          const { data: existingPls } = await supabaseYt
+            .from("yt_playlists")
+            .select("playlist_id, created_at, updated_at")
+            .eq("channel_id", channelId);
+          const dateMap = new Map<string, string>();
+          for (const row of existingPls || []) {
+            const ts = row.updated_at || row.created_at;
+            if (ts) dateMap.set(row.playlist_id, ts);
+          }
+          const nowIso = new Date().toISOString();
+          for (const pl of freePlaylists) {
+            if (!pl.date) {
+              const ts = dateMap.get(pl.id) || nowIso;
+              pl.published = ts;
+              pl.date = formatRelativeDate(ts);
+            }
+          }
+        } catch {
+          const nowDate = formatRelativeDate(new Date().toISOString());
+          for (const pl of freePlaylists) {
+            if (!pl.date) pl.date = nowDate;
+          }
         }
-      } catch (err) {
-        console.error("Redis Cache Read Error (list):", err);
+
+        const playlistRecords = freePlaylists.map((pl: any) => ({
+          playlist_id: pl.id,
+          channel_id: channelId,
+          title: pl.title,
+          thumbnail_url: pl.thumbnail,
+          video_count: pl.playlistCount || 0,
+          updated_at: new Date().toISOString(),
+        }));
+        void (async () => {
+          try {
+            const { error } = await supabaseYt
+              .from("yt_playlists")
+              .upsert(playlistRecords, { onConflict: "playlist_id" });
+            if (error) console.warn("[Playlists DB Sync] Upsert warning:", error.message);
+          } catch (err: any) {
+            console.warn("[Playlists DB Sync] Error:", err?.message || err);
+          }
+        })();
+
+        return NextResponse.json(
+          {
+            items: freePlaylists,
+            nextPageToken: nextContinuationToken ? `ytc:${nextContinuationToken}` : "",
+            channelTitle,
+            channelLogo,
+          },
+          { headers: { "Cache-Control": responseCacheControl } }
+        );
+      }
+    }
+
+    // Check unified memory/Redis cache first (0ms in memory mode)
+    if (!isLiveTab) {
+      const memOrRedisCached = await getCached<any>(
+        cacheKey,
+        async () => null,
+        CACHE_SECONDS
+      );
+      if (memOrRedisCached) {
+        return NextResponse.json(memOrRedisCached, {
+          headers: { "Cache-Control": responseCacheControl }
+        });
       }
     }
 
@@ -316,15 +878,21 @@ export async function GET(request: NextRequest) {
     let nextOffsetToken = "";
 
     if (!playlistId && channelId) {
-      // HYBRID ARCHITECTURE:
-      // - Playlists are always loaded from database first (saving quota).
-      // - Load more (page 2, 3, etc.) are always loaded from database first (saving quota).
-      // - Page 1 of Videos/Live will bypass this block, hitting Google directly (1 token) for live real-time videos, but automatically falls back here if Google fails!
-      if (type === "playlists" || !isPage1) {
-        if (type === "playlists") {
+      // DB-FIRST ARCHITECTURE:
+      // - Playlists, Videos (including Page 1!), Shorts, and Load More pages are served immediately from PostgreSQL (~5-15ms).
+      // - Live tab uses 0-token youtube-nocookie.com browse.
+      if (type === "playlists" || type === "videos" || type === "shorts" || !isPage1) {
+        if (type === "live") {
+          return NextResponse.json({
+            items: [],
+            nextPageToken: "",
+            channelTitle,
+            channelLogo
+          });
+        } else if (type === "playlists") {
           const { data: playlists } = await supabaseYt
             .from("yt_playlists")
-            .select("*")
+            .select("playlist_id, title, thumbnail_url, created_at, video_count")
             .eq("channel_id", channelId)
             .order("created_at", { ascending: false })
             .range(offset, offset + maxResults - 1);
@@ -345,10 +913,10 @@ export async function GET(request: NextRequest) {
             }
           }
         } else {
-          // Videos / Live - subsequent pages
+          // Videos / Shorts (Page 1 & subsequent pages)
           let dbQuery = supabaseYt
             .from("yt_videos")
-            .select("*")
+            .select("video_id, title, thumbnail_url, published_at, kind, is_short")
             .eq("channel_id", channelId)
             .neq("title", "Private video")
             .neq("title", "Deleted video")
@@ -356,6 +924,8 @@ export async function GET(request: NextRequest) {
 
           if (type === "live") {
             dbQuery = dbQuery.eq("kind", "live");
+          } else if (type === "shorts") {
+            dbQuery = dbQuery.or("kind.eq.short,and(is_short.eq.true,duration_seconds.lte.60)");
           }
 
           const { data: dbVideos } = await dbQuery.range(offset, offset + maxResults - 1);
@@ -368,27 +938,38 @@ export async function GET(request: NextRequest) {
               thumbnail: vid.thumbnail_url || `https://i.ytimg.com/vi/${vid.video_id}/mqdefault.jpg`,
               date: vid.published_at ? formatRelativeDate(vid.published_at) : "",
               published: vid.published_at || "",
-              type: vid.kind || "video",
+              type: vid.is_short ? "short" : (vid.kind || "video"),
               playlistCount: undefined
             }));
             if (dbVideos.length === maxResults) {
               nextOffsetToken = String(offset + maxResults) + (googlePageToken ? ":" + googlePageToken : "");
             }
+          } else if (type === "shorts") {
+            // If channel has no shorts in DB, return empty immediately (0 API tokens)
+            return NextResponse.json({
+              items: [],
+              nextPageToken: "",
+              channelTitle,
+              channelLogo,
+            }, { headers: { "Cache-Control": responseCacheControl } });
           }
         }
       }
     }
 
     if (useDatabase) {
-      console.log(`[YouTube API Route] Serving cached ${type} from database (offset: ${offset}, googleToken: ${googlePageToken})`);
+      const dbResult = {
+        items: dbItems,
+        nextPageToken: nextOffsetToken,
+        channelTitle,
+        channelLogo,
+      };
+      if (!isLiveTab) {
+        void warmCache(cacheKey, dbResult, CACHE_SECONDS);
+      }
       return NextResponse.json(
-        {
-          items: dbItems,
-          nextPageToken: nextOffsetToken,
-          channelTitle,
-          channelLogo,
-        },
-        { headers: { "Cache-Control": `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=60` } }
+        dbResult,
+        { headers: { "Cache-Control": responseCacheControl } }
       );
     }
 
@@ -404,27 +985,30 @@ export async function GET(request: NextRequest) {
       apiUrl.searchParams.set("channelId", channelId!);
       apiUrl.searchParams.set("part", "snippet,contentDetails");
     } else {
-      // DEFAULT: Use the uploads playlist for Videos/Live
-      const channelUrl = new URL("https://www.googleapis.com/youtube/v3/channels");
-      channelUrl.searchParams.set("id", channelId!);
-      // Fetch snippet to get channel title and channel logo (profile photo)
-      channelUrl.searchParams.set("part", "snippet,contentDetails");
-      
-      const { data: cData } = await fetchFromYouTubeWithFallback(channelUrl);
-      const channelItem = cData.items?.[0];
-      
-      if (channelItem) {
-        if (!channelTitle && channelItem.snippet?.title) {
-          channelTitle = channelItem.snippet.title;
+      // 1-Token Optimization: YouTube channel uploads playlist is deterministically "UU" + channelId.slice(2)
+      let uploadsId = channelId?.startsWith("UC") ? `UU${channelId.slice(2)}` : "";
+
+      if (!uploadsId) {
+        const channelUrl = new URL("https://www.googleapis.com/youtube/v3/channels");
+        channelUrl.searchParams.set("id", channelId!);
+        channelUrl.searchParams.set("part", "snippet,contentDetails");
+
+        const { data: cData } = await fetchFromYouTubeWithFallback(channelUrl);
+        const channelItem = cData.items?.[0];
+
+        if (channelItem) {
+          if (!channelTitle && channelItem.snippet?.title) {
+            channelTitle = channelItem.snippet.title;
+          }
+          if (!channelLogo && channelItem.snippet?.thumbnails) {
+            channelLogo = channelItem.snippet.thumbnails.high?.url ||
+                          channelItem.snippet.thumbnails.medium?.url ||
+                          channelItem.snippet.thumbnails.default?.url || "";
+          }
         }
-        if (!channelLogo && channelItem.snippet?.thumbnails) {
-          channelLogo = channelItem.snippet.thumbnails.high?.url ||
-                        channelItem.snippet.thumbnails.medium?.url ||
-                        channelItem.snippet.thumbnails.default?.url || "";
-        }
+        uploadsId = channelItem?.contentDetails?.relatedPlaylists?.uploads || "";
       }
-      
-      const uploadsId = channelItem?.contentDetails?.relatedPlaylists?.uploads;
+
       if (!uploadsId) {
         return NextResponse.json({ error: "Uploads playlist not found for channel" }, { status: 404 });
       }
@@ -466,8 +1050,8 @@ export async function GET(request: NextRequest) {
         // If it's not 11 characters, it's a playlistItem ID or malformed (won't play), so we filter it out.
         if (!isPlaylistTab && id.length !== 11) return null;
 
-        const isLiveNow = snippet.liveBroadcastContent === "live" || snippet.liveBroadcastContent === "completed" || snippet.liveBroadcastContent === "upcoming";
-        if (type === "live" && !isLiveNow) return null;
+        const isLiveNow = snippet.liveBroadcastContent === "live" || snippet.liveBroadcastContent === "upcoming";
+        if (type === "live" && snippet.liveBroadcastContent !== "live") return null;
 
         return {
           id,
@@ -485,8 +1069,8 @@ export async function GET(request: NextRequest) {
       .filter(Boolean);
 
     // REAL-TIME AUTO-CACHE:
-    // In the background, upsert these page 1 videos into the database to keep it fresh
-    if (mappedItems.length > 0 && channelId && !playlistId) {
+    // In the background, upsert fetched videos (including videos inside an opened playlist) into yt_videos to keep DB fresh
+    if (mappedItems.length > 0 && channelId && (playlistId || type !== "playlists")) {
       const dbRecords = mappedItems.map((item: any) => ({
         video_id: item.id,
         channel_id: channelId,
@@ -494,7 +1078,7 @@ export async function GET(request: NextRequest) {
         description: "",
         thumbnail_url: item.thumbnail,
         published_at: item.published,
-        kind: type === "live" ? "live" : "video",
+        kind: item.type === "live" ? "live" : "video",
         updated_at: new Date().toISOString()
       }));
 
@@ -530,17 +1114,13 @@ export async function GET(request: NextRequest) {
     };
 
     // Don't cache live tab — must always be real-time from YouTube API
-    if (redis && !isLiveTab) {
-      try {
-        await redis.set(cacheKey, listResult, { ex: 1800 }); // Cache for 30 minutes
-      } catch (cacheErr) {
-        console.error("Redis Cache Write Error (list):", cacheErr);
-      }
+    if (!isLiveTab) {
+      void warmCache(cacheKey, listResult, CACHE_SECONDS);
     }
 
     return NextResponse.json(
       listResult,
-      { headers: { "Cache-Control": `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=60` } }
+      { headers: { "Cache-Control": responseCacheControl } }
     );
   } catch (error: any) {
     console.error("API error:", error);
@@ -550,7 +1130,14 @@ export async function GET(request: NextRequest) {
         let fallbackItems: any[] = [];
         let nextOffsetToken = "";
 
-        if (type === "playlists") {
+        if (type === "live") {
+          return NextResponse.json({
+            items: [],
+            nextPageToken: "",
+            channelTitle,
+            channelLogo
+          });
+        } else if (type === "playlists") {
           const { data: playlists } = await supabaseYt
             .from("yt_playlists")
             .select("*")

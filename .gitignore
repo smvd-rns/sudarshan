@@ -19,6 +19,7 @@
 
 # production
 /build
+deploy-bundle.tar.gz
 
 # misc
 .DS_Store
@@ -32,8 +33,13 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 .env.local
 .env.local*
+
+# temporary dumps / scratch
+/tmp/
+*.dump
 
 # vercel
 .vercel

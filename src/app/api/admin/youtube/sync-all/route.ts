@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import { syncYouTubeChannel } from "@/lib/youtube-sync";
 import { supabaseYt } from "@/lib/supabase-yt";
 import { warmCache, CacheKeys } from "@/lib/cache";

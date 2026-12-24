@@ -78,8 +78,7 @@ function ShortsContent() {
   }, []);
 
   const fetchShorts = useCallback(async (append = false) => {
-    if (!authInitialized || !session) {
-      if (authInitialized && !session) setLoading(false);
+    if (!authInitialized) {
       return;
     }
 
@@ -87,9 +86,10 @@ function ShortsContent() {
     else setLoading(true);
 
     try {
-      const headers: Record<string, string> = {
-        "Authorization": `Bearer ${session.access_token}`
-      };
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
 
       const url = channelFilter
         ? `/api/youtube/shorts?limit=12&channelId=${channelFilter}`
@@ -114,19 +114,29 @@ function ShortsContent() {
   }, [authInitialized, session, channelFilter]);
 
   useEffect(() => { 
-    if (authInitialized && session) {
+    if (authInitialized) {
       fetchShorts(); 
     }
-  }, [authInitialized, session, fetchShorts]);
+  }, [authInitialized, fetchShorts]);
 
   useEffect(() => {
-    if (!authInitialized || !session) return;
+    if (!authInitialized) return;
     const fetchChannels = async () => {
       try {
-        const headers: Record<string, string> = {
-          "Authorization": `Bearer ${session.access_token}`
-        };
-        const res = await fetch("/api/youtube/channels?v=2", { headers });
+        const storageKey = `channels_cache_v6_${session?.user?.id || "guest"}`;
+        const cached = localStorage.getItem(storageKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.channels?.length > 0) {
+            setChannels(parsed.channels.filter((c: any) => c.channel_id !== "UCZ8S3qwowiFztAQBRTawWfA"));
+            if (Date.now() - (parsed.timestamp || 0) < 10 * 60 * 1000) return;
+          }
+        }
+        const headers: Record<string, string> = {};
+        if (session?.access_token) {
+          headers["Authorization"] = `Bearer ${session.access_token}`;
+        }
+        const res = await fetch("/api/youtube/channels?v=6", { headers });
         if (res.ok) {
           const data = await res.json();
           const filtered = (data.channels || []).filter((c: any) => c.channel_id !== "UCZ8S3qwowiFztAQBRTawWfA");
@@ -231,19 +241,6 @@ function ShortsContent() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeIndex, shorts.length, scrollToIndex]);
-
-  if (authInitialized && !session) {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-slate-950 text-white">
-        <div className="flex flex-col items-center gap-4 text-center px-4">
-          <p className="font-outfit text-sm font-medium tracking-wide text-slate-400">Please log in to view shorts.</p>
-          <button onClick={() => router.push("/login")} className="px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all">
-            Go to Login
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   if (loading && shorts.length === 0) {
     return (

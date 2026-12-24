@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth-utils";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import { redis } from "@/lib/redis";
 import { invalidateCache, CacheKeys } from "@/lib/cache";
 
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     .eq("id", user.id)
     .single();
 
-  const roles = (Array.isArray(profile?.roles) ? profile.roles : [profile?.role]).filter(r => r != null).map(Number);
+  const roles = (Array.isArray(profile?.roles) ? profile.roles : [profile?.role]).filter((r: any) => r != null).map(Number);
   const isAdmin = roles.includes(1);
 
   if (!isAdmin) {

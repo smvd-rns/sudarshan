@@ -21,7 +21,7 @@ interface KmsAccessManagerProps {
   users?: any[];
 }
 
-type AccessMode = "all" | "bcdb" | "selected";
+type AccessMode = "all" | "bcdb" | "selected" | "bcdb_and_selected";
 
 export default function KmsAccessManager({ session, users = [] }: KmsAccessManagerProps) {
   const [accessMode, setAccessMode] = useState<AccessMode>("bcdb");
@@ -193,16 +193,32 @@ export default function KmsAccessManager({ session, users = [] }: KmsAccessManag
     }
   };
 
+  const isAll = accessMode === "all";
+  const isBcdb = accessMode === "bcdb" || accessMode === "bcdb_and_selected";
+  const isSelected = accessMode === "selected" || accessMode === "bcdb_and_selected";
+
+  const toggleBcdb = () => {
+    if (accessMode === "all") setAccessMode("bcdb");
+    else if (accessMode === "selected") setAccessMode("bcdb_and_selected");
+    else if (accessMode === "bcdb_and_selected") setAccessMode("selected");
+  };
+
+  const toggleSelected = () => {
+    if (accessMode === "all") setAccessMode("selected");
+    else if (accessMode === "bcdb") setAccessMode("bcdb_and_selected");
+    else if (accessMode === "bcdb_and_selected") setAccessMode("bcdb");
+  };
+
   if (loading) {
     return (
-      <div className="bg-white rounded-[2rem] border border-slate-200 p-12 flex items-center justify-center">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-orange-600" />
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-[2rem] border-2 border-slate-200 shadow-xl p-6 sm:p-8 space-y-6">
+    <div className="bg-white rounded-2xl border-2 border-slate-200 shadow-xl p-4 sm:p-5 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-devo-950 uppercase tracking-tight">
@@ -252,70 +268,93 @@ export default function KmsAccessManager({ session, users = [] }: KmsAccessManag
       )}
 
       {/* Access Mode Selector */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <button
-          type="button"
-          onClick={() => setAccessMode("all")}
-          className={`p-5 rounded-2xl border-2 text-left transition-all ${
-            accessMode === "all"
-              ? "border-orange-600 bg-orange-50/60 shadow-md"
-              : "border-slate-200 hover:border-slate-300 bg-white"
-          }`}
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${accessMode === "all" ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-500"}`}>
-              <Globe className="w-4 h-4" />
-            </div>
-            <span className="text-sm font-black uppercase tracking-wider text-slate-800">All Users</span>
-          </div>
-          <p className="text-xs text-slate-500 font-medium">
-            Every logged-in user can see and open the KMS Portal.
-          </p>
-        </button>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-500 font-medium">
+            Tip: You can enable <span className="font-bold text-slate-700">both BCDB Group and Selected Users</span> together.
+          </span>
+          {accessMode === "bcdb_and_selected" && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 text-[11px] font-black uppercase tracking-wider">
+              <CheckCircle className="w-3.5 h-3.5 text-orange-600" />
+              BCDB Group + Selected Users Active
+            </span>
+          )}
+        </div>
 
-        <button
-          type="button"
-          onClick={() => setAccessMode("bcdb")}
-          className={`p-5 rounded-2xl border-2 text-left transition-all ${
-            accessMode === "bcdb"
-              ? "border-orange-600 bg-orange-50/60 shadow-md"
-              : "border-slate-200 hover:border-slate-300 bg-white"
-          }`}
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${accessMode === "bcdb" ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-500"}`}>
-              <Users className="w-4 h-4" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <button
+            type="button"
+            onClick={() => setAccessMode("all")}
+            className={`p-5 rounded-2xl border-2 text-left transition-all ${
+              isAll
+                ? "border-orange-600 bg-orange-50/60 shadow-md"
+                : "border-slate-200 hover:border-slate-300 bg-white"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-3">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isAll ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-500"}`}>
+                  <Globe className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-black uppercase tracking-wider text-slate-800">All Users</span>
+              </div>
+              {isAll && <CheckCircle className="w-4 h-4 text-orange-600 shrink-0" />}
             </div>
-            <span className="text-sm font-black uppercase tracking-wider text-slate-800">BCDB Group</span>
-          </div>
-          <p className="text-xs text-slate-500 font-medium">
-            Only verified BCDB Ashram members & admins can access.
-          </p>
-        </button>
+            <p className="text-xs text-slate-500 font-medium">
+              Every logged-in user can see and open the KMS Portal.
+            </p>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setAccessMode("selected")}
-          className={`p-5 rounded-2xl border-2 text-left transition-all ${
-            accessMode === "selected"
-              ? "border-orange-600 bg-orange-50/60 shadow-md"
-              : "border-slate-200 hover:border-slate-300 bg-white"
-          }`}
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${accessMode === "selected" ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-500"}`}>
-              <Shield className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={toggleBcdb}
+            className={`p-5 rounded-2xl border-2 text-left transition-all ${
+              isBcdb
+                ? "border-orange-600 bg-orange-50/60 shadow-md"
+                : "border-slate-200 hover:border-slate-300 bg-white"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-3">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isBcdb ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-500"}`}>
+                  <Users className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-black uppercase tracking-wider text-slate-800">BCDB Group</span>
+              </div>
+              {isBcdb && <CheckCircle className="w-4 h-4 text-orange-600 shrink-0" />}
             </div>
-            <span className="text-sm font-black uppercase tracking-wider text-slate-800">Selected Users</span>
-          </div>
-          <p className="text-xs text-slate-500 font-medium">
-            Only specific email IDs listed below can see and open it.
-          </p>
-        </button>
+            <p className="text-xs text-slate-500 font-medium">
+              Verified BCDB Ashram members &amp; admins can access.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleSelected}
+            className={`p-5 rounded-2xl border-2 text-left transition-all ${
+              isSelected
+                ? "border-orange-600 bg-orange-50/60 shadow-md"
+                : "border-slate-200 hover:border-slate-300 bg-white"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-3">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isSelected ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-500"}`}>
+                  <Shield className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-black uppercase tracking-wider text-slate-800">Selected Users</span>
+              </div>
+              {isSelected && <CheckCircle className="w-4 h-4 text-orange-600 shrink-0" />}
+            </div>
+            <p className="text-xs text-slate-500 font-medium">
+              Specific email IDs listed below can see and open it (can combine with BCDB).
+            </p>
+          </button>
+        </div>
       </div>
 
       {/* Selected Emails Editor */}
-      {accessMode === "selected" && (
+      {isSelected && (
         <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-5">
           <div>
             <label className="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">
@@ -356,7 +395,9 @@ export default function KmsAccessManager({ session, users = [] }: KmsAccessManag
             </div>
             {allowedEmails.length === 0 ? (
               <p className="text-xs text-slate-400 italic">
-                No email IDs added yet. Nobody will see the KMS Portal until at least one email is added.
+                {accessMode === "bcdb_and_selected"
+                  ? "No extra email IDs added yet. Verified BCDB Ashram members & admins still have access."
+                  : "No email IDs added yet. Nobody will see the KMS Portal until at least one email is added."}
               </p>
             ) : (
               <div className="flex flex-wrap gap-2">

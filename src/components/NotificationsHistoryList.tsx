@@ -80,7 +80,7 @@ export default function NotificationsHistoryList({
 
   if (history.length === 0) {
     return (
-      <div className="py-20 text-center bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2.5rem]">
+      <div className="py-20 text-center bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl">
         <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg">
           <Mail className="w-8 h-8 text-slate-200" />
         </div>
@@ -106,7 +106,7 @@ export default function NotificationsHistoryList({
       {history.map((item) => (
         <div
           key={item.id}
-          className="group bg-white p-4 sm:p-8 rounded-[2rem] border-2 border-slate-100 transition-all hover:border-purple-200 hover:shadow-2xl hover:shadow-purple-500/5 hover:-translate-y-1 overflow-hidden"
+          className="group bg-white p-4 sm:p-4 rounded-2xl border-2 border-slate-100 transition-all hover:border-purple-200 hover:shadow-2xl hover:shadow-purple-500/5 hover:-translate-y-1 overflow-hidden"
         >
           <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
             <div className="flex gap-3 sm:gap-5 items-start flex-1 min-w-0">

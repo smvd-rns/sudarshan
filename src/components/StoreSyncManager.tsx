@@ -35,7 +35,7 @@ export default function StoreSyncManager({ session }: { session: any }) {
 
   return (
     <div className="max-w-4xl mx-auto py-10 px-6">
-      <div className="bg-white rounded-3xl p-8 border-2 border-slate-200 shadow-xl relative overflow-hidden">
+      <div className="bg-white rounded-3xl p-4 border-2 border-slate-200 shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-teal-50 rounded-full blur-3xl -mr-32 -mt-32 opacity-50 pointer-events-none" />
         
         <div className="relative z-10 flex flex-col items-center text-center">
@@ -58,7 +58,7 @@ export default function StoreSyncManager({ session }: { session: any }) {
           <button
             onClick={runSync}
             disabled={isSyncing}
-            className="px-8 py-4 bg-teal-600 hover:bg-teal-700 active:scale-95 text-white rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-lg hover:shadow-teal-600/30 disabled:opacity-50 disabled:pointer-events-none flex items-center gap-3"
+            className="px-4 py-4 bg-teal-600 hover:bg-teal-700 active:scale-95 text-white rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-lg hover:shadow-teal-600/30 disabled:opacity-50 disabled:pointer-events-none flex items-center gap-3"
           >
             {isSyncing ? (
               <>

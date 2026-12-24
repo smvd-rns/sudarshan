@@ -928,7 +928,7 @@ export default function AttendanceTracing({
   };
 
   return (
-    <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700 relative w-full max-w-full min-w-0">
+    <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-700 relative w-full max-w-full min-w-0">
       {/* Dynamic Background Blobs for Visual Depth - clipped to not cause overflow */}
       <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-200/20 rounded-full blur-[120px] animate-pulse pointer-events-none overflow-hidden" />
       <div
@@ -940,8 +940,8 @@ export default function AttendanceTracing({
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-900/40 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-white rounded-[3rem] shadow-2xl border border-white/20 max-w-lg w-full p-12 space-y-8 animate-in zoom-in-95 duration-300">
-            <div className="w-24 h-24 bg-rose-50 rounded-[2rem] flex items-center justify-center mx-auto mb-6 shadow-inner">
+          <div className="bg-white rounded-2xl shadow-2xl border border-white/20 max-w-lg w-full p-5 space-y-4 animate-in zoom-in-95 duration-300">
+            <div className="w-24 h-24 bg-rose-50 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-inner">
               <Trash2 className="w-10 h-10 text-rose-500" />
             </div>
             <div className="text-center space-y-4">
@@ -960,13 +960,13 @@ export default function AttendanceTracing({
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="flex-1 px-8 py-5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black rounded-3xl transition-all uppercase tracking-widest text-[10px]"
+                className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black rounded-3xl transition-all uppercase tracking-widest text-[10px]"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-8 py-5 bg-rose-500 hover:bg-rose-600 text-white font-black rounded-3xl transition-all shadow-xl shadow-rose-200 uppercase tracking-widest text-[10px] flex items-center justify-center gap-2"
+                className="flex-1 px-4 py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-black rounded-3xl transition-all shadow-xl shadow-rose-200 uppercase tracking-widest text-[10px] flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
@@ -980,14 +980,14 @@ export default function AttendanceTracing({
       )}
 
       {!forceUserView && (
-        <div className="bg-white/95 backdrop-blur-3xl p-6 sm:p-8 rounded-[2.5rem] sm:rounded-[3rem] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] border border-white flex flex-col items-center justify-center gap-8 px-4 sm:px-8">
+        <div className="bg-white/95 backdrop-blur-3xl p-4 sm:p-5 rounded-2xl sm:rounded-2xl shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] border border-white flex flex-col items-center justify-center gap-4 px-4 sm:px-4">
           {/* Row 1: Branding */}
           <div className="flex flex-col items-center text-center gap-4">
-            <div className="w-16 h-16 bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-400 rounded-[2rem] flex items-center justify-center shadow-2xl shadow-indigo-100 group transition-transform hover:rotate-6">
+            <div className="w-16 h-16 bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-400 rounded-2xl flex items-center justify-center shadow-2xl shadow-indigo-100 group transition-transform hover:rotate-6">
               <Activity className="w-8 h-8 text-white" />
             </div>
             <div>
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tighter font-outfit uppercase">
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tighter font-outfit uppercase">
                 Attendance Hub
               </h2>
               <div className="flex items-center justify-center gap-2 mt-1">
@@ -1038,9 +1038,9 @@ export default function AttendanceTracing({
           </p>
         </div>
       ) : (
-        <div className="grid gap-12 w-full min-w-0">
+        <div className="grid gap-5 w-full min-w-0">
           {viewMode === "matrix" ? (
-            <div className="bg-white/95 backdrop-blur-3xl p-4 sm:p-8 rounded-[2.5rem] sm:rounded-[3rem] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] border border-white w-full transition-all duration-700 overflow-hidden">
+            <div className="bg-white/95 backdrop-blur-3xl p-4 sm:p-4 rounded-2xl sm:rounded-2xl shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] border border-white w-full transition-all duration-700 overflow-hidden">
               <div className="flex flex-col gap-6">
                 {/* Single Row Compact Header */}
                 <div className="flex flex-col lg:flex-row lg:flex-wrap items-start lg:items-center justify-between gap-4 w-full pb-2">
@@ -1182,25 +1182,25 @@ export default function AttendanceTracing({
                     <table className="w-full text-left border-separate border-spacing-y-3 sm:border-spacing-y-4 min-w-[800px]">
                       <thead>
                         <tr>
-                          <th className="px-4 sm:px-8 py-4 text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                          <th className="px-4 sm:px-4 py-4 text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
                             Member Portfolio
                           </th>
                           {selectedMachineId === "harinam_virtual" ? (
-                            <th className="px-4 sm:px-8 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                            <th className="px-4 sm:px-4 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
                               Harinam Activity Selection
                             </th>
                           ) : (
                             <>
-                              <th className="px-4 sm:px-8 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                              <th className="px-4 sm:px-4 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
                                 Biometric ID
                               </th>
-                              <th className="px-4 sm:px-8 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                              <th className="px-4 sm:px-4 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
                                 Punch Date
                               </th>
-                              <th className="px-4 sm:px-8 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                              <th className="px-4 sm:px-4 py-4 text-center text-[9px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
                                 Log Time
                               </th>
-                              <th className="px-4 sm:px-8 py-4 text-center text-[9px] sm:text-[11px] font-black text-indigo-400 uppercase tracking-[0.2em]">
+                              <th className="px-4 sm:px-4 py-4 text-center text-[9px] sm:text-[11px] font-black text-indigo-400 uppercase tracking-[0.2em]">
                                 Verdict
                               </th>
                             </>
@@ -1666,8 +1666,8 @@ export default function AttendanceTracing({
               </div>
             </div>
           ) : viewMode === "config" ? (
-            <div className="space-y-8 animate-in zoom-in-95 duration-500">
-              <div className="p-6 sm:px-8 sm:py-5 bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-950 rounded-3xl text-white shadow-xl relative overflow-hidden group">
+            <div className="space-y-4 animate-in zoom-in-95 duration-500">
+              <div className="p-6 sm:px-4 sm:py-2.5 bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-950 rounded-3xl text-white shadow-xl relative overflow-hidden group">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -mr-32 -mt-32 blur-[60px] group-hover:scale-110 transition-transform duration-1000"></div>
                 <div className="relative z-10 flex flex-col md:flex-row justify-between items-center gap-4">
                   <div className="text-left w-full md:w-auto">
@@ -1700,11 +1700,11 @@ export default function AttendanceTracing({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 sm:gap-8">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 sm:gap-4">
                 {!isAdding ? (
                   <button
                     onClick={() => setIsAdding(true)}
-                    className="bg-white/50 backdrop-blur-sm rounded-[2.5rem] sm:rounded-[3rem] border-4 border-dashed border-slate-200 p-6 sm:p-10 flex flex-col items-center justify-center gap-4 hover:border-indigo-400 hover:bg-white hover:shadow-2xl transition-all group min-h-[250px] sm:min-h-[400px]"
+                    className="bg-white/50 backdrop-blur-sm rounded-2xl sm:rounded-2xl border-4 border-dashed border-slate-200 p-4 sm:p-5 flex flex-col items-center justify-center gap-4 hover:border-indigo-400 hover:bg-white hover:shadow-2xl transition-all group min-h-[250px] sm:min-h-[400px]"
                   >
                     <div className="w-14 h-14 sm:w-20 bg-indigo-50 rounded-2xl flex items-center justify-center group-hover:rotate-12 transition-transform shadow-xl shadow-indigo-100/50">
                       <Plus className="w-8 h-8 text-indigo-600" />
@@ -1719,7 +1719,7 @@ export default function AttendanceTracing({
                     </div>
                   </button>
                 ) : (
-                  <div className="bg-white rounded-[2.5rem] sm:rounded-[3rem] border border-slate-200 shadow-[0_40px_80px_-20px_rgba(79,70,229,0.15)] p-6 sm:p-10 space-y-6 animate-in zoom-in-95 duration-300">
+                  <div className="bg-white rounded-2xl sm:rounded-2xl border border-slate-200 shadow-[0_40px_80px_-20px_rgba(79,70,229,0.15)] p-4 sm:p-5 space-y-6 animate-in zoom-in-95 duration-300">
                     <div className="flex items-center justify-between">
                       <h4 className="font-black text-indigo-900 text-2xl tracking-tighter">
                         New Engine Config
@@ -1767,7 +1767,7 @@ export default function AttendanceTracing({
                                 description: e.target.value,
                               })
                             }
-                            className="w-full bg-slate-50/50 border border-slate-200 pl-16 pr-8 py-5 rounded-3xl outline-none font-bold text-slate-800 focus:bg-white focus:ring-8 focus:ring-indigo-50 transition-all shadow-inner"
+                            className="w-full bg-slate-50/50 border border-slate-200 pl-16 pr-8 py-2.5 rounded-3xl outline-none font-bold text-slate-800 focus:bg-white focus:ring-8 focus:ring-indigo-50 transition-all shadow-inner"
                             placeholder="e.g. Mangal Aarti Main Gate"
                           />
                         </div>
@@ -1787,7 +1787,7 @@ export default function AttendanceTracing({
                                   serial_number: e.target.value,
                                 })
                               }
-                              className="w-full bg-slate-50/50 border border-slate-200 pl-16 pr-10 py-5 rounded-3xl outline-none font-bold text-slate-800 appearance-none focus:bg-white transition-all shadow-inner"
+                              className="w-full bg-slate-50/50 border border-slate-200 pl-16 pr-10 py-2.5 rounded-3xl outline-none font-bold text-slate-800 appearance-none focus:bg-white transition-all shadow-inner"
                             >
                               <option value="">Select Target Device...</option>
                               {machines.filter(m => !m.is_virtual).map((m) => (
@@ -1869,7 +1869,7 @@ export default function AttendanceTracing({
                       </div>
                       <button
                         onClick={handleAddMachine}
-                        className="w-full bg-indigo-600 hover:bg-slate-900 text-white font-black py-6 rounded-[2.5rem] shadow-[0_20px_40px_-10px_rgba(79,70,229,0.3)] transition-all uppercase tracking-widest text-xs mt-4"
+                        className="w-full bg-indigo-600 hover:bg-slate-900 text-white font-black py-3 rounded-2xl shadow-[0_20px_40px_-10px_rgba(79,70,229,0.3)] transition-all uppercase tracking-widest text-xs mt-4"
                       >
                         Save Engine Config
                       </button>
@@ -1893,8 +1893,8 @@ export default function AttendanceTracing({
               </div>
             </div>
           ) : (
-            <div className="space-y-12 animate-in slide-in-from-right-10 duration-700 w-full min-w-0">
-              <div className="bg-white/95 backdrop-blur-3xl p-4 sm:px-8 rounded-3xl shadow-sm border border-slate-200 flex flex-col items-start justify-between gap-4 w-full min-w-0 relative z-50 max-w-full">
+            <div className="space-y-5 animate-in slide-in-from-right-10 duration-700 w-full min-w-0">
+              <div className="bg-white/95 backdrop-blur-3xl p-4 sm:px-4 rounded-3xl shadow-sm border border-slate-200 flex flex-col items-start justify-between gap-4 w-full min-w-0 relative z-50 max-w-full">
                 <div className="flex flex-col min-w-0">
                   <h3 className="text-2xl sm:text-3xl font-black tracking-tighter font-outfit text-slate-900 leading-none mb-1.5 break-words">
                     {displayUser?.full_name}
@@ -2262,7 +2262,7 @@ export default function AttendanceTracing({
                   return (
                     <>
                       {/* Area Chart: Spiritual Practices Style */}
-                      <div className="lg:col-span-2 min-w-0 bg-gradient-to-br from-orange-50/30 to-white p-6 rounded-[2.5rem] border border-orange-100/50 shadow-sm relative overflow-hidden group">
+                      <div className="lg:col-span-2 min-w-0 bg-gradient-to-br from-orange-50/30 to-white p-6 rounded-2xl border border-orange-100/50 shadow-sm relative overflow-hidden group">
                         <div className="flex items-center gap-3 mb-4 sm:mb-6">
                           <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center">
                             <Book className="w-5 h-5 text-orange-600" />
@@ -2495,7 +2495,7 @@ export default function AttendanceTracing({
 
                       {/* Summary Cards */}
                       <div className="flex flex-col gap-6 min-w-0">
-                        <div className="flex-1 min-w-0 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm flex items-center justify-between">
+                        <div className="flex-1 min-w-0 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
                           <div className="space-y-1">
                             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
                               Session Accuracy
@@ -2517,7 +2517,7 @@ export default function AttendanceTracing({
                           </div>
                         </div>
 
-                        <div className="flex-1 min-w-0 bg-indigo-600 p-6 rounded-[2.5rem] border border-indigo-500 shadow-xl shadow-indigo-100 relative overflow-hidden group">
+                        <div className="flex-1 min-w-0 bg-indigo-600 p-6 rounded-2xl border border-indigo-500 shadow-xl shadow-indigo-100 relative overflow-hidden group">
                           <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-1000" />
                           <div className="relative z-10 space-y-4">
                             <div className="flex items-center justify-between">
@@ -2574,7 +2574,7 @@ export default function AttendanceTracing({
                 })()}
               </div>
 
-              <div className="bg-white rounded-[2.5rem] sm:rounded-[3rem] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.05)] mt-8 border border-slate-100 w-full min-w-0 max-w-full">
+              <div className="bg-white rounded-2xl sm:rounded-2xl shadow-[0_30px_60px_-15px_rgba(0,0,0,0.05)] mt-8 border border-slate-100 w-full min-w-0 max-w-full">
                 <div className="overflow-x-auto overflow-y-hidden custom-attendance-scrollbar w-full max-w-full min-w-0">
                   <table className="w-full text-left border-separate border-spacing-0" style={{ minWidth: `${80 + (machines.length * 90)}px` }}>
                     <thead>
@@ -2939,8 +2939,8 @@ export default function AttendanceTracing({
             className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setAudienceModal({ ...audienceModal, show: false })}
           />
-          <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl relative z-10 overflow-hidden animate-in zoom-in-95 duration-300 border border-slate-200">
-            <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 p-8 text-white">
+          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl relative z-10 overflow-hidden animate-in zoom-in-95 duration-300 border border-slate-200">
+            <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 p-4 text-white">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md">
@@ -3124,8 +3124,8 @@ function SessionCard({
   };
 
   return (
-    <div className="bg-white rounded-[2rem] sm:rounded-[2.5rem] border border-slate-100 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.05)] p-6 sm:p-8 space-y-6 sm:space-y-8 group hover:border-indigo-300 transition-all">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-8">
+    <div className="bg-white rounded-2xl sm:rounded-2xl border border-slate-100 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.05)] p-4 sm:p-5 space-y-6 sm:space-y-4 group hover:border-indigo-300 transition-all">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-4">
         <div className="flex items-center gap-4 sm:gap-6">
           <div
             className={`w-12 h-12 sm:w-16 sm:h-16 ${config.bg} rounded-[1rem] sm:rounded-[1.5rem] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform shrink-0`}
@@ -3198,7 +3198,7 @@ function SessionCard({
         <h5 className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2 mb-2">
           <Star className="w-3.5 h-3.5 text-amber-400" /> Qualification Windows
         </h5>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 bg-slate-50 p-3 sm:p-5 rounded-[1.5rem] sm:rounded-[2rem] shadow-inner">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 bg-slate-50 p-3 sm:p-5 rounded-[1.5rem] sm:rounded-2xl shadow-inner">
           {[
             { label: "Start P", key: "p_start", color: "text-emerald-600" },
             { label: "End P", key: "p_end", color: "text-emerald-600" },
@@ -3220,7 +3220,7 @@ function SessionCard({
         </div>
       </div>
 
-      <div className="bg-gradient-to-r from-slate-50 to-white p-4 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] border border-slate-100 shadow-sm">
+      <div className="bg-gradient-to-r from-slate-50 to-white p-4 sm:p-6 rounded-[1.5rem] sm:rounded-2xl border border-slate-100 shadow-sm">
         <div className="flex items-center justify-between mb-4">
           <span className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-[0.3em]">
             Telemetry Rules

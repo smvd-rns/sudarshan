@@ -80,81 +80,91 @@ export default function Navbar() {
   return (
     <>
       {/* ─── DESKTOP NAVBAR (Top) ─────────────────────────── */}
-      <nav className="hidden md:flex justify-between items-center h-20 bg-white/90 backdrop-blur-lg sticky top-0 z-[100] border-b border-devo-100/50 shadow-sm px-8">
-        <NextLink href="/" className="flex items-center gap-3 group shrink-0">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-devo-500 to-orange-400 flex items-center justify-center text-white font-outfit font-bold shadow-md group-hover:shadow-lg transition-all group-hover:scale-110">
+      <nav className="hidden md:flex justify-between items-center h-14 bg-white/95 backdrop-blur-lg sticky top-0 z-[100] border-b border-devo-100/60 shadow-sm px-5">
+        <NextLink href="/" className="flex items-center gap-2 group shrink-0">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-devo-500 to-orange-400 flex items-center justify-center text-white font-outfit font-bold text-xs shadow-sm group-hover:shadow-md transition-all group-hover:scale-105">
             SE
           </div>
-          <span className="font-outfit text-xl font-bold text-devo-950 tracking-tight">
+          <span className="font-outfit text-base font-bold text-devo-950 tracking-tight">
             Spiritual Echoes
           </span>
         </NextLink>
 
-        <div className="flex items-center gap-4">
-          <button 
-            onClick={() => setShowProfileModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:bg-white hover:border-devo-200 transition-all group"
-          >
-            <div className="w-8 h-8 rounded-lg bg-devo-100 flex items-center justify-center text-devo-600 font-black text-xs group-hover:bg-devo-600 group-hover:text-white transition-colors">
-              {getInitials()}
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-devo-900">My Profile</span>
-          </button>
-
-
-          <NextLink 
-            href="/class" 
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all group shadow-sm ${isClass ? 'bg-orange-600 text-white border-orange-600 shadow-orange-200' : 'bg-orange-50 text-orange-600 border-orange-100 hover:bg-orange-600 hover:text-white'}`}
-          >
-            <div className="flex items-center justify-center relative">
-               <Youtube className="w-5 h-5" active={isClass} />
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-inherit">BC Class</span>
-          </NextLink>
-
-          {isBcdb && (
-            <NextLink 
-              href="/shorts" 
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all group shadow-sm ${isShorts ? 'bg-orange-600 text-white border-orange-600 shadow-orange-200' : 'bg-orange-50 text-orange-600 border-orange-100 hover:bg-orange-600 hover:text-white'}`}
+        <div className="flex items-center gap-2">
+          {session ? (
+            <button 
+              onClick={() => setShowProfileModal(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 hover:bg-white hover:border-devo-200 transition-all group"
             >
-              <div className="flex items-center justify-center relative">
-                 <Film className="w-5 h-5" />
+              <div className="w-6 h-6 rounded-md bg-devo-100 flex items-center justify-center text-devo-600 font-black text-[10px] group-hover:bg-devo-600 group-hover:text-white transition-colors">
+                {getInitials()}
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-inherit">Shorts</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-devo-900">My Profile</span>
+            </button>
+          ) : (
+            <NextLink
+              href="/login"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-devo-600 hover:bg-devo-700 text-white transition-all shadow-sm"
+            >
+              <User className="w-3.5 h-3.5" />
+              <span className="text-[10px] font-black uppercase tracking-wider">Login</span>
             </NextLink>
           )}
-          
-          {canOpenAttendance && (
+
+
+          {session && (
             <NextLink 
-              href="/attendance" 
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all group shadow-sm ${isAttendance ? 'bg-orange-950 text-white border-orange-950 shadow-orange-100' : 'bg-slate-50 text-slate-600 border-slate-100 hover:bg-white hover:border-devo-200'}`}
+              href="/class" 
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all group shadow-sm ${isClass ? 'bg-orange-600 text-white border-orange-600 shadow-orange-200' : 'bg-orange-50 text-orange-600 border-orange-100 hover:bg-orange-600 hover:text-white'}`}
             >
               <div className="flex items-center justify-center relative">
-                 <CalendarDays className="w-5 h-5" />
+                 <Youtube className="w-4 h-4" active={isClass} />
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-inherit">My Attendance</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-inherit">BC Class</span>
+            </NextLink>
+          )}
+
+          <NextLink 
+            href="/shorts" 
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all group shadow-sm ${isShorts ? 'bg-orange-600 text-white border-orange-600 shadow-orange-200' : 'bg-orange-50 text-orange-600 border-orange-100 hover:bg-orange-600 hover:text-white'}`}
+          >
+            <div className="flex items-center justify-center relative">
+               <Film className="w-4 h-4" />
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-inherit">Shorts</span>
+          </NextLink>
+          
+          {session && canOpenAttendance && (
+            <NextLink 
+              href="/attendance" 
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all group shadow-sm ${isAttendance ? 'bg-orange-950 text-white border-orange-950 shadow-orange-100' : 'bg-slate-50 text-slate-600 border-slate-100 hover:bg-white hover:border-devo-200'}`}
+            >
+              <div className="flex items-center justify-center relative">
+                 <CalendarDays className="w-4 h-4" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-inherit">My Attendance</span>
             </NextLink>
           )}
 
           <NextLink 
             href="/iskcon-desire-tree" 
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all group shadow-sm ${isIdkt ? 'bg-orange-600 text-white border-orange-600 shadow-orange-200' : 'bg-orange-50 text-orange-600 border-orange-100 hover:bg-white'}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all group shadow-sm ${isIdkt ? 'bg-orange-600 text-white border-orange-600 shadow-orange-200' : 'bg-orange-50 text-orange-600 border-orange-100 hover:bg-white'}`}
           >
             <div className="flex items-center justify-center relative">
-               <Music className="w-5 h-5" />
+               <Music className="w-4 h-4" />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-inherit">Desire Tree</span>
+            <span className="text-[10px] font-black uppercase tracking-wider text-inherit">Desire Tree</span>
           </NextLink>
 
           {hasStoreAccess && (
             <NextLink 
               href="/store/request" 
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all group shadow-sm ${isStore ? 'bg-teal-600 text-white border-teal-600 shadow-teal-200' : 'bg-teal-50 text-teal-600 border-teal-100 hover:bg-white'}`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all group shadow-sm ${isStore ? 'bg-teal-600 text-white border-teal-600 shadow-teal-200' : 'bg-teal-50 text-teal-600 border-teal-100 hover:bg-white'}`}
             >
               <div className="flex items-center justify-center relative">
-                 <ShoppingCart className="w-5 h-5" />
+                 <ShoppingCart className="w-4 h-4" />
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-inherit">Samvardhan</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-inherit">Samvardhan</span>
             </NextLink>
           )}
 
@@ -162,10 +172,10 @@ export default function Navbar() {
           <div className="relative">
              <button 
                onClick={() => setShowDesktopMore(!showDesktopMore)}
-               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all shadow-sm ${showDesktopMore ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-100 hover:bg-white'}`}
+               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all shadow-sm ${showDesktopMore ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-100 hover:bg-white'}`}
              >
-                <MoreHorizontal className="w-5 h-5" />
-                <span className="text-[10px] font-black uppercase tracking-widest">More</span>
+                <MoreHorizontal className="w-4 h-4" />
+                <span className="text-[10px] font-black uppercase tracking-wider">More</span>
              </button>
 
              {showDesktopMore && (
@@ -174,15 +184,17 @@ export default function Navbar() {
                  <div className="absolute top-full right-0 mt-3 w-64 bg-white/95 backdrop-blur-3xl rounded-3xl border border-slate-200/50 shadow-2xl p-2 z-20 animate-in zoom-in-95 fade-in duration-200">
 
 
-                    <NextLink 
-                      href="/notifications" 
-                      onClick={() => setShowDesktopMore(false)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-2xl transition-all ${pathname === '/notifications' ? 'bg-purple-50 text-purple-700' : 'hover:bg-slate-50 text-slate-600'}`}
-                    >
-                      <Bell className="w-4 h-4" />
-                      <span className="text-[10px] font-black uppercase tracking-widest flex-1">Notifications</span>
-                      <div className={`w-1 h-1 rounded-full bg-purple-500 ${pathname === '/notifications' ? 'opacity-100' : 'opacity-0'}`} />
-                    </NextLink>
+                    {session && (
+                      <NextLink 
+                        href="/notifications" 
+                        onClick={() => setShowDesktopMore(false)}
+                        className={`flex items-center gap-3 px-4 py-3 rounded-2xl transition-all ${pathname === '/notifications' ? 'bg-purple-50 text-purple-700' : 'hover:bg-slate-50 text-slate-600'}`}
+                      >
+                        <Bell className="w-4 h-4" />
+                        <span className="text-[10px] font-black uppercase tracking-widest flex-1">Notifications</span>
+                        <div className={`w-1 h-1 rounded-full bg-purple-500 ${pathname === '/notifications' ? 'opacity-100' : 'opacity-0'}`} />
+                      </NextLink>
+                    )}
 
                     {isBcdb && (
                       <NextLink 
@@ -272,13 +284,24 @@ export default function Navbar() {
 
                     <div className="my-2 border-t border-slate-100" />
                     
-                    <button 
-                      onClick={async () => { clearStoreAccessCache(); clearKmsAccessCache(); await supabase.auth.signOut(); window.location.href = "/"; }}
-                      className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-red-50 text-slate-400 hover:text-red-600 transition-all text-left group"
-                    >
-                      <LogOut className="w-4 h-4 transition-colors" />
-                      <span className="text-[10px] font-black uppercase tracking-widest flex-1">Logout Session</span>
-                    </button>
+                    {session ? (
+                      <button 
+                        onClick={async () => { clearStoreAccessCache(); clearKmsAccessCache(); await supabase.auth.signOut(); window.location.href = "/"; }}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-red-50 text-slate-400 hover:text-red-600 transition-all text-left group"
+                      >
+                        <LogOut className="w-4 h-4 transition-colors" />
+                        <span className="text-[10px] font-black uppercase tracking-widest flex-1">Logout Session</span>
+                      </button>
+                    ) : (
+                      <NextLink 
+                        href="/login"
+                        onClick={() => setShowDesktopMore(false)}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-devo-50 text-devo-700 transition-all text-left group"
+                      >
+                        <User className="w-4 h-4 transition-colors" />
+                        <span className="text-[10px] font-black uppercase tracking-widest flex-1">Sign In / Login</span>
+                      </NextLink>
+                    )}
                  </div>
                </>
              )}
@@ -298,17 +321,29 @@ export default function Navbar() {
         </NextLink>
 
         <div className="flex items-center gap-2">
-          {isManager && (
-            <NextLink href="/admin" className={`p-2 active:scale-95 transition-all ${pathname.startsWith('/admin') ? 'text-devo-600' : 'text-slate-400 hover:text-devo-600'}`}>
-              <Settings className="w-5 h-5" />
+          {session ? (
+            <>
+              {isManager && (
+                <NextLink href="/admin" className={`p-2 active:scale-95 transition-all ${pathname.startsWith('/admin') ? 'text-devo-600' : 'text-slate-400 hover:text-devo-600'}`}>
+                  <Settings className="w-5 h-5" />
+                </NextLink>
+              )}
+              <button 
+                onClick={() => setShowProfileModal(true)}
+                className="w-9 h-9 rounded-full bg-devo-100 border-2 border-white shadow-sm flex items-center justify-center text-devo-700 font-black text-[10px] active:scale-90 transition-all overflow-hidden"
+              >
+                {getInitials()}
+              </button>
+            </>
+          ) : (
+            <NextLink
+              href="/login"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-devo-600 hover:bg-devo-700 text-white font-black text-[10px] uppercase tracking-wider shadow-sm"
+            >
+              <User className="w-3.5 h-3.5" />
+              Login
             </NextLink>
           )}
-          <button 
-            onClick={() => setShowProfileModal(true)}
-            className="w-9 h-9 rounded-full bg-devo-100 border-2 border-white shadow-sm flex items-center justify-center text-devo-700 font-black text-[10px] active:scale-90 transition-all overflow-hidden"
-          >
-            {getInitials()}
-          </button>
         </div>
       </nav>
 
@@ -320,12 +355,14 @@ export default function Navbar() {
           </div>
           <span className={`text-[9px] font-black uppercase tracking-widest ${isHome ? 'text-devo-600' : 'text-slate-400'}`}>Home</span>
         </NextLink>
-        <NextLink href="/class" className="flex flex-col items-center gap-1 group flex-1">
-          <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${isClass ? 'bg-devo-50 text-devo-600 shadow-inner' : 'text-slate-400'}`}>
-             <Youtube className="w-6 h-6" active={isClass} />
-          </div>
-          <span className={`text-[9px] font-black uppercase tracking-widest ${isClass ? 'text-devo-600' : 'text-slate-400'}`}>BC Class</span>
-        </NextLink>
+        {session && (
+          <NextLink href="/class" className="flex flex-col items-center gap-1 group flex-1">
+            <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${isClass ? 'bg-devo-50 text-devo-600 shadow-inner' : 'text-slate-400'}`}>
+               <Youtube className="w-6 h-6" active={isClass} />
+            </div>
+            <span className={`text-[9px] font-black uppercase tracking-widest ${isClass ? 'text-devo-600' : 'text-slate-400'}`}>BC Class</span>
+          </NextLink>
+        )}
 
         <NextLink href="/shorts" className="flex flex-col items-center gap-1 group flex-1">
           <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${isShorts ? 'bg-devo-50 text-devo-600 shadow-inner' : 'text-slate-400'}`}>
@@ -335,7 +372,7 @@ export default function Navbar() {
         </NextLink>
 
 
-        {hasStoreAccess ? (
+        {session && hasStoreAccess ? (
           <NextLink href="/store/request" className="flex flex-col items-center gap-1 group flex-1">
             <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${isStore ? 'bg-devo-50 text-devo-600 shadow-inner' : 'text-slate-400'}`}>
                <ShoppingCart className="w-6 h-6" />
@@ -351,15 +388,24 @@ export default function Navbar() {
           </NextLink>
         )}
 
-        <button 
-          onClick={() => setShowMoreMenu(!showMoreMenu)}
-          className="flex flex-col items-center gap-1 group flex-1"
-        >
-          <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${showMoreMenu ? 'bg-indigo-50 text-indigo-600 shadow-inner' : 'text-slate-400'}`}>
-             {showMoreMenu ? <X className="w-6 h-6" /> : <MoreHorizontal className="w-6 h-6" />}
-          </div>
-          <span className={`text-[9px] font-black uppercase tracking-widest ${showMoreMenu ? 'text-indigo-600' : 'text-slate-400'}`}>{showMoreMenu ? 'Close' : 'More'}</span>
-        </button>
+        {session ? (
+          <button 
+            onClick={() => setShowMoreMenu(!showMoreMenu)}
+            className="flex flex-col items-center gap-1 group flex-1"
+          >
+            <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${showMoreMenu ? 'bg-indigo-50 text-indigo-600 shadow-inner' : 'text-slate-400'}`}>
+               {showMoreMenu ? <X className="w-6 h-6" /> : <MoreHorizontal className="w-6 h-6" />}
+            </div>
+            <span className={`text-[9px] font-black uppercase tracking-widest ${showMoreMenu ? 'text-indigo-600' : 'text-slate-400'}`}>{showMoreMenu ? 'Close' : 'More'}</span>
+          </button>
+        ) : (
+          <NextLink href="/login" className="flex flex-col items-center gap-1 group flex-1">
+            <div className="p-2 rounded-xl group-active:scale-95 transition-all text-devo-600 bg-devo-50">
+               <User className="w-6 h-6" />
+            </div>
+            <span className="text-[9px] font-black uppercase tracking-widest text-devo-600">Login</span>
+          </NextLink>
+        )}
       </nav>
 
       {/* ─── MOBILE MORE MENU OVERLAY ──────────────────────── */}

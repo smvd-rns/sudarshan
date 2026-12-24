@@ -93,39 +93,42 @@ export default function LectureGrid({
 
   return (
     <div className="w-full pb-20">
-      {/* Search Header */}
-      <div className="mb-8 sm:mb-14 text-center max-w-2xl mx-auto space-y-4 sm:space-y-6 px-4">
-        <h1 className="text-3xl sm:text-5xl lg:text-6xl font-outfit font-black text-devo-950 tracking-tight leading-tight">
-          Discover Spiritual <span className="text-transparent bg-clip-text bg-gradient-to-r from-devo-600 to-accent-gold">Wisdom</span>
-        </h1>
-        <p className="text-base sm:text-lg text-devo-800 font-medium opacity-80 max-w-lg mx-auto">
-          Explore our collection of profound discourses. Immerse yourself in the timeless teachings.
-        </p>
-
-        {/* SuperAdmin Quick Action Button */}
-        {isSuperAdmin && (
-          <div className="flex justify-center pt-2">
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center justify-center gap-2.5 px-6 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl shadow-amber-600/20 hover:shadow-amber-600/30 transition-all hover:scale-105 active:scale-95 border border-amber-400/30"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add New BC Class Entry</span>
-            </button>
+      {/* Compact Search Header */}
+      <div className="mb-5 sm:mb-7 px-2 sm:px-4">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4 max-w-[1600px] mx-auto">
+          <div className="text-center md:text-left">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-outfit font-black text-devo-950 tracking-tight leading-tight">
+              Discover Spiritual <span className="text-transparent bg-clip-text bg-gradient-to-r from-devo-600 to-accent-gold">Wisdom</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-devo-800/70 font-medium mt-0.5">
+              Explore profound discourses and timeless teachings
+            </p>
           </div>
-        )}
 
-        <div className="relative max-w-xl mx-auto mt-6">
-          <div className="absolute inset-y-0 left-0 pl-4 sm:pl-5 flex items-center pointer-events-none">
-            <Search className="h-4 w-4 sm:h-5 sm:w-5 text-devo-500" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
+            <div className="relative flex-1 sm:w-72 lg:w-80">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <Search className="h-4 w-4 text-devo-500" />
+              </div>
+              <input
+                type="text"
+                className="block w-full pl-10 pr-4 py-2.5 border border-devo-200/70 rounded-xl focus:ring-4 focus:ring-devo-500/10 focus:border-devo-400 focus:outline-none transition-all text-sm shadow-sm placeholder-devo-300 bg-white"
+                placeholder="Search by title or speaker..."
+                value={search}
+                onChange={(e) => handleSearchChange(e.target.value)}
+              />
+            </div>
+
+            {isSuperAdmin && (
+              <button
+                onClick={() => setIsAddModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-black text-[11px] uppercase tracking-wider rounded-xl shadow-md shadow-amber-600/20 transition-all hover:scale-[1.02] active:scale-95 whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Entry</span>
+              </button>
+            )}
           </div>
-          <input
-            type="text"
-            className="block w-full pl-10 sm:pl-14 pr-4 py-3.5 sm:py-5 border-2 border-devo-100/50 rounded-2xl sm:rounded-full focus:ring-8 focus:ring-devo-500/5 focus:border-devo-400 focus:outline-none transition-all duration-300 text-base sm:text-lg shadow-xl shadow-devo-900/5 placeholder-devo-300 bg-white"
-            placeholder="Search by title or speaker..."
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
         </div>
       </div>
 

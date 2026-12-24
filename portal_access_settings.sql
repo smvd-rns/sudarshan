@@ -1,7 +1,7 @@
 -- Portal Access Settings (e.g. KMS Portal visibility control)
 CREATE TABLE IF NOT EXISTS public.portal_access_settings (
   id TEXT PRIMARY KEY,
-  access_mode TEXT NOT NULL DEFAULT 'bcdb' CHECK (access_mode IN ('all', 'bcdb', 'selected')),
+  access_mode TEXT NOT NULL DEFAULT 'bcdb' CHECK (access_mode IN ('all', 'bcdb', 'selected', 'bcdb_and_selected')),
   allowed_emails TEXT[] NOT NULL DEFAULT '{}',
   updated_at TIMESTAMPTZ DEFAULT now()
 );

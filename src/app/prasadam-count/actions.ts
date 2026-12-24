@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import { supabaseIdktAdmin } from "../../lib/supabaseIdkt";
 
 const supabaseAdmin = createClient(

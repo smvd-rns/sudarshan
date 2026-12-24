@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth-utils";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
+import { query } from "@/lib/db";
 import { redis } from "@/lib/redis";
 
 // Note: Use Service Role Key for Admin operations
@@ -12,6 +13,8 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const targetDate = searchParams.get("date"); // YYYY-MM-DD format
+    const daysParam = parseInt(searchParams.get("days") || "30", 10);
+    const rangeDays = [7, 30, 90].includes(daysParam) ? daysParam : 30;
 
     // Local JWT decode — zero network
     const user = getUserFromToken(request);
@@ -64,6 +67,25 @@ export async function GET(request: NextRequest) {
           time: v.visited_at
         };
       });
+
+      try {
+        const guestRows = await query<{ visitor_id: string; first_path: string | null; visited_at: string }>(
+          `SELECT visitor_id, first_path, visited_at FROM sudarshan.guest_visits WHERE visit_date = $1::date ORDER BY visited_at DESC`,
+          [targetDate]
+        );
+        for (const g of guestRows.rows) {
+          usersForDate.push({
+            id: `guest-${g.visitor_id}`,
+            name: "Guest Visitor",
+            email: g.first_path ? `Visited ${g.first_path}` : "Public Guest",
+            temple: "Guest",
+            role: 0,
+            time: g.visited_at
+          });
+        }
+      } catch {
+        // guest_visits table may not exist yet
+      }
 
       return NextResponse.json({ users: usersForDate });
     }
@@ -212,15 +234,152 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    // E. Include Guest Visitors, Active Now (15m), Device Breakdown, Top Pages & Top Channels
+    let todayGuestsCount = 0;
+    let totalGuestVisitsAllTime = 0;
+    let activeNowCount = 0;
+    const deviceBreakdown = { mobile: 0, desktop: 0, tablet: 0 };
+    const guestDailyMap: Record<string, number> = {};
+    let topPages: { path: string; hits: number }[] = [];
+    let topChannels: { channelId: string; name: string; hits: number }[] = [];
+
+    try {
+      const guestTotalRes = await query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM sudarshan.guest_visits`
+      );
+      totalGuestVisitsAllTime = parseInt(guestTotalRes.rows[0]?.count || "0", 10) || 0;
+
+      const guestDailyRes = await query<{ visit_date: string; count: string }>(
+        `SELECT TO_CHAR(visit_date, 'YYYY-MM-DD') AS visit_date, COUNT(*)::text AS count
+         FROM sudarshan.guest_visits
+         WHERE visit_date >= CURRENT_DATE - ($1::int || ' days')::interval
+         GROUP BY visit_date`,
+        [rangeDays]
+      );
+      for (const row of guestDailyRes.rows) {
+        const c = parseInt(row.count || "0", 10) || 0;
+        guestDailyMap[row.visit_date] = c;
+        if (row.visit_date === todayStr) todayGuestsCount = c;
+      }
+
+      const deviceRes = await query<{ device_type: string | null; count: string }>(
+        `SELECT COALESCE(device_type, 'desktop') AS device_type, COUNT(*)::text AS count
+         FROM sudarshan.guest_visits
+         WHERE visit_date >= CURRENT_DATE - ($1::int || ' days')::interval
+         GROUP BY COALESCE(device_type, 'desktop')`,
+        [rangeDays]
+      );
+      for (const row of deviceRes.rows) {
+        const c = parseInt(row.count || "0", 10) || 0;
+        if (row.device_type === "mobile") deviceBreakdown.mobile += c;
+        else if (row.device_type === "tablet") deviceBreakdown.tablet += c;
+        else deviceBreakdown.desktop += c;
+      }
+
+      const activeGuestRes = await query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM sudarshan.guest_visits WHERE last_seen_at >= NOW() - INTERVAL '15 minutes'`
+      );
+      activeNowCount += parseInt(activeGuestRes.rows[0]?.count || "0", 10) || 0;
+    } catch {
+      // guest_visits table may not exist yet
+    }
+
+    try {
+      const activeMemberRes = await query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM sudarshan.profiles WHERE last_visit_at >= NOW() - INTERVAL '15 minutes'`
+      );
+      activeNowCount += parseInt(activeMemberRes.rows[0]?.count || "0", 10) || 0;
+    } catch {
+      // ignore if last_visit_at missing
+    }
+
+    try {
+      const topPagesRes = await query<{ metric_key: string; total_hits: string }>(
+        `SELECT metric_key, SUM(hits)::text AS total_hits
+         FROM sudarshan.page_analytics
+         WHERE metric_type = 'page' AND visit_date >= CURRENT_DATE - ($1::int || ' days')::interval
+         GROUP BY metric_key
+         ORDER BY SUM(hits) DESC
+         LIMIT 8`,
+        [rangeDays]
+      );
+      topPages = topPagesRes.rows.map(r => ({ path: r.metric_key, hits: parseInt(r.total_hits || "0", 10) || 0 }));
+
+      const topChannelsRes = await query<{ metric_key: string; label: string | null; total_hits: string }>(
+        `SELECT metric_key, MAX(label) AS label, SUM(hits)::text AS total_hits
+         FROM sudarshan.page_analytics
+         WHERE metric_type = 'channel' AND visit_date >= CURRENT_DATE - ($1::int || ' days')::interval
+         GROUP BY metric_key
+         ORDER BY SUM(hits) DESC
+         LIMIT 8`,
+        [rangeDays]
+      );
+      topChannels = topChannelsRes.rows.map(r => ({
+        channelId: r.metric_key,
+        name: r.label || r.metric_key,
+        hits: parseInt(r.total_hits || "0", 10) || 0,
+      }));
+    } catch {
+      // page_analytics table may not exist yet
+    }
+
+    // Merge guest counts into history
+    const historyMap = new Map<string, { date: string; count: number; memberCount: number; guestCount: number }>();
+    for (const h of history) {
+      const gCount = guestDailyMap[h.date] || 0;
+      historyMap.set(h.date, {
+        date: h.date,
+        memberCount: h.count,
+        guestCount: gCount,
+        count: h.count + gCount,
+      });
+    }
+    for (const [gDate, gCount] of Object.entries(guestDailyMap)) {
+      if (!historyMap.has(gDate)) {
+        historyMap.set(gDate, {
+          date: gDate,
+          memberCount: 0,
+          guestCount: gCount,
+          count: gCount,
+        });
+      }
+    }
+
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - rangeDays);
+    const cutoffStr = cutoffDate.toISOString().split("T")[0];
+
+    const mergedHistory = Array.from(historyMap.values())
+      .filter(item => item.date >= cutoffStr)
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const combinedTotalVisitors = (totalUniqueDailyVisitsAcrossHistory || 0) + totalGuestVisitsAllTime;
+    const combinedTotalDays = Math.max(totalActiveDays, historyMap.size);
+    let combinedBusiestDay = busiestDay;
+    let combinedBusiestCount = busiestCount;
+    for (const item of mergedHistory) {
+      if (item.count > combinedBusiestCount) {
+        combinedBusiestCount = item.count;
+        combinedBusiestDay = item.date;
+      }
+    }
+
     return NextResponse.json({
       stats: {
-        totalDaysActive: totalActiveDays,
-        visitorsInView: totalUniqueDailyVisitsAcrossHistory || 0,
-        avgVisitorsPerDay: totalActiveDays > 0 ? ((totalUniqueDailyVisitsAcrossHistory || 0) / totalActiveDays).toFixed(1) : "0",
-        busiestDay,
-        busiestCount
+        totalDaysActive: combinedTotalDays,
+        visitorsInView: combinedTotalVisitors,
+        avgVisitorsPerDay: combinedTotalDays > 0 ? (combinedTotalVisitors / combinedTotalDays).toFixed(1) : "0",
+        busiestDay: combinedBusiestDay,
+        busiestCount: combinedBusiestCount,
+        todayMembers: visitorsToday.length,
+        todayGuests: todayGuestsCount,
+        todayTotal: visitorsToday.length + todayGuestsCount,
+        activeNow: activeNowCount,
+        deviceBreakdown,
       },
-      history,
+      history: mergedHistory,
+      topPages,
+      topChannels,
       todayList: visitorsToday.map(p => ({
         id: p.id,
         name: p.name,

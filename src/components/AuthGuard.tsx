@@ -140,7 +140,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     checkDbHealth();
-  }, [pathname]);
+  }, []);
 
   // Reactive sync: when profile is loaded without errors, confirm DB is online
   useEffect(() => {
@@ -176,6 +176,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         setSession(session);
         setAuthLoading(false);
         if (session) recordUserVisit(session.user.id);
+        else recordGuestVisit(pathname);
       })
       .catch(err => {
         console.warn("Auth check failed or timed out:", err);
@@ -195,6 +196,24 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Track lightweight page view once per session per route (non-blocking)
+  useEffect(() => {
+    if (typeof window === "undefined" || dbOffline || authLoading) return;
+    const cleanPath = pathname || "/";
+    if (cleanPath.startsWith("/admin") || cleanPath.startsWith("/api")) return;
+    try {
+      const seenKey = `se_pv_${cleanPath}`;
+      if (sessionStorage.getItem(seenKey)) return;
+      sessionStorage.setItem(seenKey, "1");
+      const visitorId = !session ? (localStorage.getItem("se_guest_visitor_id") || "") : "";
+      void fetch("/api/analytics/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "page_view", path: cleanPath, visitorId }),
+      }).catch(() => {});
+    } catch {}
+  }, [pathname, authLoading, dbOffline, session]);
 
   // Trigger redirection once initial DB health & Auth status are determined
   useEffect(() => {
@@ -244,10 +263,47 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }
 
+  function recordGuestVisit(visitPath: string) {
+    if (typeof window === "undefined") return;
+    if (dbOffline) return;
+
+    try {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      const storageKey = `recorded_guest_visit_${today}`;
+      if (localStorage.getItem(storageKey)) return;
+
+      let visitorId = localStorage.getItem("se_guest_visitor_id");
+      if (!visitorId) {
+        visitorId = typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem("se_guest_visitor_id", visitorId);
+      }
+
+      localStorage.setItem(storageKey, "true");
+
+      setTimeout(async () => {
+        try {
+          await fetch("/api/analytics/visit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ visitorId, path: visitPath }),
+          });
+        } catch {
+          localStorage.removeItem(storageKey);
+        }
+      }, 2000);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const PUBLIC_ROUTES = ["/", "/shorts", "/iskcon-desire-tree", "/login", "/auth/callback", "/prasadam-count", "/register/bcdb"];
+
   function handleRedirect(currentSession: any) {
     if (checkingDb) return;
 
-    const isPublicRoute = pathname === "/" || pathname === "/login" || pathname === "/auth/callback" || pathname === "/prasadam-count" || pathname === "/register/bcdb" || pathname.startsWith("/store/quick-request");
+    const isPublic = PUBLIC_ROUTES.includes(pathname) || pathname.startsWith("/store/quick-request");
     
     if (dbOffline) {
       if (pathname !== "/") {
@@ -257,7 +313,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
 
     if (!currentSession) {
-      if (!isPublicRoute || pathname === "/") {
+      if (!isPublic) {
         router.push("/login");
       }
     }
@@ -289,7 +345,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const isPublicRoute = pathname === "/" || pathname === "/login" || pathname === "/auth/callback" || pathname === "/prasadam-count" || pathname === "/register/bcdb" || pathname.startsWith("/store/quick-request");
+  const isPublicRoute = PUBLIC_ROUTES.includes(pathname) || pathname.startsWith("/store/quick-request");
 
   // 1. Loading States (Centralized)
   const isChecking = checkingDb || authLoading || (session && profileLoading && !dbOffline);

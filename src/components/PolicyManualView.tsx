@@ -34,16 +34,34 @@ export default function PolicyManualView({ isEligible, email }: PolicyManualView
     }
 
     async function fetchPolicies() {
+      let hasCached = false;
+      try {
+        const cached = localStorage.getItem("policies_cache_v1");
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed?.data)) {
+            setPolicies(parsed.data);
+            setLoading(false);
+            hasCached = true;
+            if (Date.now() - (parsed.ts || 0) < 10 * 60 * 1000) return;
+          }
+        }
+      } catch {}
+
       try {
         const res = await fetch("/api/policies");
         const data = await res.json();
         if (res.ok) {
-          setPolicies(data.data || []);
-        } else {
+          const list = data.data || [];
+          setPolicies(list);
+          try {
+            localStorage.setItem("policies_cache_v1", JSON.stringify({ data: list, ts: Date.now() }));
+          } catch {}
+        } else if (!hasCached) {
           setError(data.error);
         }
       } catch (err) {
-        setError("Failed to fetch policies");
+        if (!hasCached) setError("Failed to fetch policies");
       } finally {
         setLoading(false);
       }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth-utils";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
         .single();
       
       const roles = (Array.isArray(profile?.roles) ? profile.roles : [profile?.role])
-        .filter(r => r !== null && r !== undefined)
+        .filter((r: any) => r !== null && r !== undefined)
         .map(Number);
       
       const isAuthorized = roles.includes(1) || roles.includes(5);

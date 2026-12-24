@@ -25,7 +25,10 @@ export interface StoreUser {
 }
 
 const STORE_USER_CACHE_KEY = "samvardhan_store_user_v2";
+const STORE_USER_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 let memoryStoreUser: StoreUser | null = null;
+let memoryStoreUserAt = 0;
+let inflightStoreAuth: Promise<StoreUser | null> | null = null;
 
 function getCachedStoreUser(): StoreUser | null {
   if (memoryStoreUser) return memoryStoreUser;
@@ -57,45 +60,52 @@ export function useStoreAuth() {
     if (cached) {
       setStoreUser(cached);
       setLoading(false);
+      // Skip redundant /api/store/auth if verified within last 5 minutes
+      if (memoryStoreUserAt && Date.now() - memoryStoreUserAt < STORE_USER_CACHE_TTL_MS) {
+        return;
+      }
     }
 
     const checkAuth = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          if (mounted) setLoading(false);
-          return;
-        }
+        if (!inflightStoreAuth) {
+          inflightStoreAuth = (async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) return null;
 
-        const res = await fetch('/api/store/auth', {
-          headers: {
-            'Authorization': `Bearer ${session.access_token}`
-          }
-        });
-        
-        if (!res.ok) {
-          if (mounted) {
-            setError("Access check failed.");
-            setLoading(false);
-          }
-          return;
-        }
-
-        const data = await res.json();
-        if (mounted) {
-          if (data.access && data.storeUser) {
-            memoryStoreUser = data.storeUser;
-            try {
-              localStorage.setItem(STORE_USER_CACHE_KEY, JSON.stringify(data.storeUser));
-            } catch {}
-            setStoreUser(data.storeUser);
-            setError(null);
-          } else {
-            setError("You do not have access to the store module.");
+            const res = await fetch('/api/store/auth', {
+              headers: {
+                'Authorization': `Bearer ${session.access_token}`
+              }
+            });
+            if (!res.ok) throw new Error("Access check failed.");
+            const data = await res.json();
+            if (data.access && data.storeUser) {
+              memoryStoreUser = data.storeUser;
+              memoryStoreUserAt = Date.now();
+              try {
+                localStorage.setItem(STORE_USER_CACHE_KEY, JSON.stringify(data.storeUser));
+              } catch {}
+              return data.storeUser as StoreUser;
+            }
+            memoryStoreUser = null;
+            memoryStoreUserAt = 0;
             try {
               localStorage.removeItem(STORE_USER_CACHE_KEY);
             } catch {}
-            memoryStoreUser = null;
+            return null;
+          })().finally(() => {
+            inflightStoreAuth = null;
+          });
+        }
+
+        const verifiedUser = await inflightStoreAuth;
+        if (mounted) {
+          if (verifiedUser) {
+            setStoreUser(verifiedUser);
+            setError(null);
+          } else {
+            setError("You do not have access to the store module.");
           }
           setLoading(false);
         }

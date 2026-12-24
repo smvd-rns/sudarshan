@@ -1,4 +1,4 @@
-import { PostgrestResponse, PostgrestSingleResponse } from "@supabase/supabase-js";
+import { PostgrestResponse, PostgrestSingleResponse } from '@/lib/local-db-client';
 
 /**
  * Ashram Connect - Resilience Utility

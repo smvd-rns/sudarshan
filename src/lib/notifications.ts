@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import webpush from "web-push";
 import admin from "./firebase-admin";
 

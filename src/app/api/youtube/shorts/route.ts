@@ -28,10 +28,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     // --- Helper: get channel IDs that have hide_shorts=true (returns empty Set if column missing) ---
     const getHiddenChannelIds = async (): Promise<Set<string>> => {
       try {
@@ -51,7 +47,17 @@ export async function GET(request: NextRequest) {
     const targetChannelId = searchParams.get("channelId");
 
     if (targetChannelId) {
-      // Single-channel mode
+      // Single-channel mode: if guest, verify channel is public
+      if (!userId) {
+        const { data: chMeta } = await supabase
+          .from('youtube_channels')
+          .select('visibility')
+          .eq('channel_id', targetChannelId)
+          .single();
+        if (chMeta?.visibility !== 'public') {
+          return NextResponse.json({ items: [] });
+        }
+      }
       const hiddenIds = await getHiddenChannelIds();
       if (hiddenIds.has(targetChannelId)) {
         return NextResponse.json({ items: [] });
@@ -59,7 +65,18 @@ export async function GET(request: NextRequest) {
       finalChannelIds = [targetChannelId];
     } else {
       // Multi-channel mode
-      if (isAdmin) {
+      if (!userId) {
+        // Guest: strictly public active channels only
+        const { data: publicChannels } = await supabase
+          .from('youtube_channels')
+          .select('channel_id')
+          .eq('is_active', true)
+          .eq('visibility', 'public');
+        const hiddenIds = await getHiddenChannelIds();
+        finalChannelIds = (publicChannels || [])
+          .map((c: any) => c.channel_id)
+          .filter((id: string) => !hiddenIds.has(id));
+      } else if (isAdmin) {
         const { data: allActiveChannels } = await supabase
           .from('youtube_channels')
           .select('channel_id')
@@ -124,7 +141,7 @@ export async function GET(request: NextRequest) {
             .from("yt_videos")
             .select("video_id", { count: "exact", head: true })
             .eq("channel_id", channelId)
-            .eq("is_short", true);
+            .or("kind.eq.short,and(is_short.eq.true,duration_seconds.lte.60)");
 
           const total = count || 0;
           if (total === 0) return [];
@@ -137,7 +154,7 @@ export async function GET(request: NextRequest) {
             .from("yt_videos")
             .select("video_id, title, thumbnail_url, published_at, channel_id")
             .eq("channel_id", channelId)
-            .eq("is_short", true)
+            .or("kind.eq.short,and(is_short.eq.true,duration_seconds.lte.60)")
             .order("published_at", { ascending: false })
             .range(randomOffset, randomOffset + perChannel - 1);
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth-utils";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import { supabaseYtAdmin } from "@/lib/supabase-yt";
 import { invalidateCache, CacheKeys } from "@/lib/cache";
 

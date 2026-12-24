@@ -80,6 +80,31 @@ export async function GET(request: Request) {
     const { data, error } = await query;
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // For pending mode, attach lastIssuedDate directly on the server so client doesn't need to wait for all 1,200+ approved rows
+    if (mode === 'pending' && Array.isArray(data) && data.length > 0) {
+      const userIds = Array.from(new Set(data.map((r: any) => r.user_id).filter(Boolean)));
+      if (userIds.length > 0) {
+        const { data: recentApproved } = await supabaseIdktAdmin!
+          .from('store_requests')
+          .select('user_id, item_id, created_at')
+          .eq('status', 'approved')
+          .in('user_id', userIds)
+          .order('created_at', { ascending: false });
+
+        if (Array.isArray(recentApproved)) {
+          const lastMap = new Map<string, string>();
+          for (const a of recentApproved) {
+            const k = `${a.user_id}::${a.item_id}`;
+            if (!lastMap.has(k)) lastMap.set(k, a.created_at);
+          }
+          for (const r of data as any[]) {
+            r.lastIssuedDate = lastMap.get(`${r.user_id}::${r.item_id}`) || null;
+          }
+        }
+      }
+    }
+
     return NextResponse.json(data);
   } catch (err) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

@@ -70,7 +70,7 @@ export function getUserFromToken(req: Request): { id: string; email: string } | 
   const payload = decodeToken(token);
 
   if (!payload || !payload.sub) return null;
-  if (payload.role !== "authenticated") return null; // Must be a logged-in user
+  if (payload.role && payload.role !== "authenticated") return null; // Must be a logged-in user
 
   return {
     id: payload.sub,

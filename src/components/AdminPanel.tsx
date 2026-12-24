@@ -129,6 +129,9 @@ export default function AdminPanel() {
   // Analytics State
   const [stats, setStats] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
+  const [topPages, setTopPages] = useState<{ path: string; hits: number }[]>([]);
+  const [topChannels, setTopChannels] = useState<{ channelId: string; name: string; hits: number }[]>([]);
+  const [analyticsDays, setAnalyticsDays] = useState<7 | 30 | 90>(30);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const [expandedUsers, setExpandedUsers] = useState<any[]>([]);
@@ -163,21 +166,39 @@ export default function AdminPanel() {
   const totalAnalyticsPages = Math.ceil((history || []).length / rowsPerPage);
   const totalExpandedPages = Math.ceil((expandedUsers || []).length / expandedRowsPerPage);
 
-  async function fetchAnalytics() {
+  async function fetchAnalytics(daysOverride?: 7 | 30 | 90) {
     if (!session || profile?.role !== 1) return;
+    const daysToUse = daysOverride ?? analyticsDays;
     setLoadingAnalytics(true);
     try {
-      const res = await fetch("/api/admin/analytics", {
+      const res = await fetch(`/api/admin/analytics?days=${daysToUse}`, {
         headers: { "Authorization": `Bearer ${session.access_token}` }
       });
       const data = await res.json();
       if (data.stats) setStats(data.stats);
       if (data.history) setHistory(data.history);
+      if (Array.isArray(data.topPages)) setTopPages(data.topPages);
+      if (Array.isArray(data.topChannels)) setTopChannels(data.topChannels);
     } catch (err) {
       console.error(err);
     } finally {
       setLoadingAnalytics(false);
     }
+  }
+
+  async function exportAnalyticsExcel() {
+    if (!history || history.length === 0) return;
+    const XLSX = await import("xlsx");
+    const rows = history.map((d) => ({
+      Date: d.date,
+      "Total Visitors": d.count,
+      "Logged-in Members": d.memberCount ?? d.count,
+      "Guest Visitors": d.guestCount ?? 0,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Visitors");
+    XLSX.writeFile(wb, `website-insights-${analyticsDays}d.xlsx`);
   }
 
   async function fetchDetailedUsers(date: string) {
@@ -924,54 +945,54 @@ export default function AdminPanel() {
 
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-20 pt-10">
+    <div className="min-h-screen bg-slate-50/50 pb-10 pt-3">
       <div className={`${(activeView === 'attendance-tracing' || activeView === 'bcdb') ? 'max-w-none px-4 sm:px-10' : 'max-w-7xl mx-auto px-4'}`}>
         {/* VIEW: Dashboard Home (Grid Cards) */}
         {activeView === "home" && (
-          <div className="space-y-10 animate-in fade-in zoom-in-95 duration-500">
+          <div className="space-y-4 animate-in fade-in zoom-in-95 duration-500">
             <div className="text-center space-y-1">
-              <h1 className="text-2xl sm:text-5xl font-outfit font-black text-devo-950 tracking-tight leading-tight">System <span className="text-transparent bg-clip-text bg-gradient-to-r from-devo-600 to-orange-500">Workspace</span></h1>
-              <p className="text-slate-400 font-bold text-[10px] sm:text-base uppercase tracking-[0.2em]">Platform Resource Manager</p>
+              <h1 className="text-xl sm:text-3xl font-outfit font-black text-devo-950 tracking-tight leading-tight">System <span className="text-transparent bg-clip-text bg-gradient-to-r from-devo-600 to-orange-500">Workspace</span></h1>
+              <p className="text-slate-400 font-bold text-[10px] sm:text-xs uppercase tracking-[0.2em]">Platform Resource Manager</p>
             </div>
 
             {/* Notification Setup Banner for Managers */}
             {isManager && !pushEnabled && (
-              <div className="bg-gradient-to-r from-purple-600 to-indigo-600 p-6 sm:p-8 rounded-[2rem] text-white shadow-2xl shadow-purple-200 border border-white/20 flex flex-col sm:flex-row items-center justify-between gap-6 animate-pulse hover:animate-none group transition-all">
-                <div className="flex items-center gap-6 text-center sm:text-left">
-                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md group-hover:scale-110 transition-transform">
-                    <AlertCircle className="w-8 h-8 text-white" />
+              <div className="bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl text-white shadow-lg shadow-purple-200 border border-white/20 flex flex-col sm:flex-row items-center justify-between gap-3 hover:animate-none group transition-all">
+                <div className="flex items-center gap-3 text-center sm:text-left">
+                  <div className="w-10 h-10 bg-white/20 rounded-xl shrink-0 flex items-center justify-center backdrop-blur-md group-hover:scale-110 transition-transform">
+                    <AlertCircle className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <h3 className="text-xl sm:text-2xl font-black font-outfit">Action Required: Enable Alerts</h3>
-                    <p className="text-white/80 font-medium text-sm mt-1">You are missing travel desk alerts. Enable push notifications to receive instant mobile updates.</p>
+                    <h3 className="text-sm sm:text-base font-black font-outfit">Action Required: Enable Alerts</h3>
+                    <p className="text-white/85 font-medium text-xs mt-0.5">You are missing travel desk alerts. Enable push notifications to receive instant mobile updates.</p>
                   </div>
                 </div>
                 <button
                   onClick={() => subscribePush().catch(e => setSubmitMessage({ type: "error", text: "Permission Blocked: Enable in settings" }))}
-                  className="bg-white text-purple-600 px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shadow-xl active:scale-95 whitespace-nowrap"
+                  className="bg-white text-purple-600 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shadow-xl active:scale-95 whitespace-nowrap"
                 >
                   Enable Notifications Now
                 </button>
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
               {/* BC Class Card */}
               {canUploadVideos && (
                 <button
                   onClick={() => navigateToView("bc-class")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-orange-500 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-orange-500 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-orange-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-orange-500 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-orange-200 group-hover:rotate-6 transition-transform shrink-0">
-                    <FileVideo className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-orange-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-orange-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-200 group-hover:rotate-6 transition-transform shrink-0">
+                    <FileVideo className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">BC Class</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Publish Single or Bulk YouTube lectures and manage the entire video repository.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">BC Class</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Publish Single or Bulk YouTube lectures and manage the entire video repository.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-orange-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-orange-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -982,18 +1003,18 @@ export default function AdminPanel() {
               {isSuperAdmin && (
                 <button
                   onClick={() => navigateToView("users")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-blue-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-blue-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-blue-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-100 group-hover:-rotate-6 transition-transform shrink-0">
-                    <Users className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-blue-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <Users className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">User Roles</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Control system access, assign authorities, and audit all registered members.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">User Roles</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Control system access, assign authorities, and audit all registered members.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-blue-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-blue-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1004,18 +1025,18 @@ export default function AdminPanel() {
               {(isSuperAdmin || isManager) && (
                 <button
                   onClick={() => navigateToView("youtube-channels")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-indigo-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-indigo-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-3 transition-transform shrink-0">
-                    <Play className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-indigo-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-3 transition-transform shrink-0">
+                    <Play className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">YouTube Hub</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Manage devotional channels, update handles, and fix blank photos with ease.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">YouTube Hub</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Manage devotional channels, update handles, and fix blank photos with ease.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-indigo-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-indigo-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1026,18 +1047,18 @@ export default function AdminPanel() {
               {isSuperAdmin && (
                 <button
                   onClick={() => navigateToView("usage-analytics")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-emerald-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-emerald-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-emerald-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-emerald-100 group-hover:-rotate-6 transition-transform shrink-0">
-                    <Clock className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-emerald-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-emerald-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <Clock className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">Usage Insights</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Track daily visits, monitor user activity, and visualize community engagement.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">Usage Insights</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Track daily visits, monitor user activity, and visualize community engagement.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-emerald-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-emerald-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1047,18 +1068,18 @@ export default function AdminPanel() {
               {isSuperAdmin && (
                 <button
                   onClick={() => navigateToView("attendance-machines")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-cyan-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-cyan-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-cyan-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-cyan-100 group-hover:-rotate-12 transition-transform shrink-0">
-                    <Activity className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-cyan-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-cyan-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-cyan-100 group-hover:-rotate-12 transition-transform shrink-0">
+                    <Activity className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">Attendance Hub</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Manage biometric devices, authorize new serial numbers, and tune ingestion windows.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">Attendance Hub</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Manage biometric devices, authorize new serial numbers, and tune ingestion windows.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-cyan-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-cyan-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1069,18 +1090,18 @@ export default function AdminPanel() {
               {isManager && (
                 <button
                   onClick={() => navigateToView("notifications")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-purple-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-purple-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-purple-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-purple-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-purple-100 group-hover:-rotate-6 transition-transform shrink-0">
-                    <Mail className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-purple-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-purple-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-purple-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <Mail className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">Notification Center</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Send important broadcast alerts and updates to all registered members.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">Notification Center</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Send important broadcast alerts and updates to all registered members.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-purple-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-purple-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1090,18 +1111,18 @@ export default function AdminPanel() {
               {isManager && (
                 <button
                   onClick={() => navigateToView("attendance-tracing")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-indigo-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-indigo-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-6 transition-transform shrink-0">
-                    <Monitor className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-indigo-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <Monitor className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">Attendance Tracing</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Monitor 3-session attendance, view matrix reports, and switch between users and machines.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">Attendance Tracing</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Monitor 3-session attendance, view matrix reports, and switch between users and machines.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-indigo-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-indigo-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1112,18 +1133,18 @@ export default function AdminPanel() {
               {isManager && (
                 <button
                   onClick={() => navigateToView("bcdb")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-indigo-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-indigo-900 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-3 transition-transform shrink-0">
-                    <Grid className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-indigo-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-indigo-900 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-3 transition-transform shrink-0">
+                    <Grid className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">BCDB Portal</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Access the Ashram Connect directory, manage personnel records, and handle master imports.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">BCDB Portal</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Access the Ashram Connect directory, manage personnel records, and handle master imports.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-indigo-900 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-indigo-900 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1134,18 +1155,18 @@ export default function AdminPanel() {
               {isManager && (
                 <button
                   onClick={() => navigateToView("policies")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-indigo-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-indigo-700 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-6 transition-transform shrink-0">
-                    <BookOpen className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-indigo-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-indigo-700 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <BookOpen className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">Policy Manual</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Upload official Ashram guidelines and PDFs for restricted member access.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">Policy Manual</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Upload official Ashram guidelines and PDFs for restricted member access.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-indigo-700 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-indigo-700 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1156,18 +1177,18 @@ export default function AdminPanel() {
               {isSuperAdmin && (
                 <button
                   onClick={() => navigateToView("store-sync")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-teal-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-teal-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-teal-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-teal-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-teal-100 group-hover:-rotate-6 transition-transform shrink-0">
-                    <RefreshCw className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-teal-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-teal-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-teal-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <RefreshCw className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">Store DB Sync</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Synchronize users from Main DB to IDKT Store DB.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">Store DB Sync</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Synchronize users from Main DB to IDKT Store DB.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-teal-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-teal-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1178,18 +1199,18 @@ export default function AdminPanel() {
               {isSuperAdmin && (
                 <button
                   onClick={() => navigateToView("kms-access")}
-                  className="group relative bg-white p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-slate-200 hover:border-orange-600 shadow-xl hover:shadow-2xl transition-all duration-300 text-left overflow-hidden h-auto sm:h-[260px] flex sm:block items-center gap-4 sm:gap-0"
+                  className="group relative bg-white p-4 rounded-2xl border border-slate-200 hover:border-orange-600 shadow-sm hover:shadow-md transition-all duration-200 text-left overflow-hidden flex items-start gap-3.5"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-orange-50 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
-                  <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 bg-orange-600 rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-lg shadow-orange-100 group-hover:-rotate-6 transition-transform shrink-0">
-                    <Shield className="w-6 h-6 sm:w-8 sm:h-8" />
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-orange-50 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500 hidden sm:block" />
+                  <div className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 bg-orange-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-100 group-hover:-rotate-6 transition-transform shrink-0">
+                    <Shield className="w-5 h-5" />
                   </div>
-                  <div className="relative z-10 sm:mt-4 flex-1 min-w-0">
+                  <div className="relative z-10 flex-1 min-w-0">
                     <div>
-                      <h3 className="text-lg sm:text-2xl font-black text-devo-950 uppercase tracking-tight sm:normal-case">KMS Access</h3>
-                      <p className="text-slate-500 font-medium text-[10px] sm:text-sm mt-0.5 sm:mt-1 leading-relaxed line-clamp-1 sm:line-clamp-none">Control KMS Portal visibility for All, BCDB group, or selected email IDs.</p>
+                      <h3 className="text-sm sm:text-base font-black text-devo-950 uppercase tracking-tight sm:normal-case">KMS Access</h3>
+                      <p className="text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-2">Control KMS Portal visibility for All, BCDB group, or selected email IDs.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-orange-600 font-black text-[10px] uppercase tracking-widest mt-1 sm:mt-4">
+                    <div className="flex items-center gap-2 text-orange-600 font-black text-[10px] uppercase tracking-wider mt-2">
                       Enter <ArrowRight className="w-3 h-3 group-hover:translate-x-2 transition-transform" />
                     </div>
                   </div>
@@ -1201,7 +1222,7 @@ export default function AdminPanel() {
 
         {/* VIEW: BC Class Uploads */}
         {activeView === "bc-class" && (
-          <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
+          <div className="space-y-4 animate-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <button
                 onClick={() => navigateToView("home")}
@@ -1228,7 +1249,7 @@ export default function AdminPanel() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Form Side */}
               <div className="lg:col-span-1 space-y-6">
-                <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] shadow-xl border border-slate-300">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xl border border-slate-300">
                   <h2 className="text-2xl font-outfit font-black text-devo-950 mb-6 flex items-center gap-3">
                     <CloudUpload className="w-6 h-6 text-orange-500" /> Upload Work
                   </h2>
@@ -1275,7 +1296,7 @@ export default function AdminPanel() {
                             <p className="text-[10px] font-black uppercase text-slate-500 mt-1">Template</p>
                           </button>
                         </div>
-                        <textarea rows={6} placeholder="Link | Title | Speaker | Date" value={bulkData} onChange={(e) => setBulkData(e.target.value)} className="w-full px-5 py-4 bg-slate-50 border-2 border-slate-300 rounded-[2rem] focus:bg-white focus:border-orange-400 font-mono text-xs" />
+                        <textarea rows={6} placeholder="Link | Title | Speaker | Date" value={bulkData} onChange={(e) => setBulkData(e.target.value)} className="w-full px-5 py-4 bg-slate-50 border-2 border-slate-300 rounded-2xl focus:bg-white focus:border-orange-400 font-mono text-xs" />
                       </div>
                     )}
 
@@ -1288,7 +1309,7 @@ export default function AdminPanel() {
 
               {/* List Side */}
               <div className="lg:col-span-2 space-y-6">
-                <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border border-slate-300">
+                <div className="bg-white p-8 rounded-2xl shadow-xl border border-slate-300">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
                     <h2 className="text-2xl font-outfit font-black text-devo-950 flex items-center gap-3">
                       <HardDrive className="w-7 h-7 text-devo-600" /> Manage Lectures
@@ -1511,7 +1532,7 @@ export default function AdminPanel() {
 
         {/* VIEW: User Management */}
         {activeView === "users" && isSuperAdmin && (
-          <div className="space-y-8 animate-in slide-in-from-right-4 duration-500 pb-20">
+          <div className="space-y-4 animate-in slide-in-from-right-4 duration-500 pb-20">
             <button
               onClick={() => setActiveView("home")}
               className="flex items-center gap-2 text-devo-600 font-black uppercase tracking-widest text-xs hover:gap-3 transition-all"
@@ -1527,7 +1548,7 @@ export default function AdminPanel() {
                 { label: 'Video Uploaders', count: users.filter(u => (Array.isArray(u.roles) ? u.roles.includes(2) : u.role === 2)).length, icon: Upload, color: 'bg-orange-500' },
                 { label: 'Managers', count: users.filter(u => (Array.isArray(u.roles) ? u.roles.includes(5) : u.role === 5)).length, icon: UserCheck, color: 'bg-emerald-600' }
               ].map((stat, i) => (
-                <div key={i} className="bg-white p-6 rounded-[2rem] shadow-lg border border-slate-300 flex flex-col items-center text-center space-y-2">
+                <div key={i} className="bg-white p-6 rounded-2xl shadow-lg border border-slate-300 flex flex-col items-center text-center space-y-2">
                   <div className={`w-10 h-10 ${stat.color} rounded-xl flex items-center justify-center text-white shadow-lg`}>
                     <stat.icon className="w-5 h-5" />
                   </div>
@@ -1537,7 +1558,7 @@ export default function AdminPanel() {
               ))}
             </div>
 
-            <div className="bg-white p-6 sm:p-10 rounded-[2.5rem] shadow-xl border border-slate-300">
+            <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xl border border-slate-300">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
                 <h2 className="text-3xl font-outfit font-black text-devo-950 flex items-center gap-4">
                   <Users className="w-8 h-8 text-blue-600" /> Member Access
@@ -1597,7 +1618,7 @@ export default function AdminPanel() {
                         <tr><td colSpan={4} className="py-20 text-center font-bold text-slate-300">No members match search</td></tr>
                       ) : paginatedUsers.map((u: any) => (
                         <tr key={u.id} className="group hover:bg-blue-50/30 transition-colors">
-                          <td className="px-6 py-6 font-bold text-slate-600 text-sm">
+                          <td className="px-4 py-3 font-bold text-slate-600 text-sm">
                             <div className="flex items-center gap-4">
                               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-xl text-white shadow-lg ${u.role === 1 ? 'bg-red-500' : 'bg-devo-600'}`}>
                                 {u.full_name ? u.full_name[0].toUpperCase() : u.email?.[0]?.toUpperCase() || 'U'}
@@ -1609,11 +1630,11 @@ export default function AdminPanel() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-6 font-bold text-slate-600 text-sm">
+                          <td className="px-4 py-3 font-bold text-slate-600 text-sm">
                             {u.email}
                             <div className="text-[10px] font-black text-slate-300 mt-1 uppercase tracking-tighter">Joined: {new Date(u.created_at).toLocaleDateString()}</div>
                           </td>
-                          <td className="px-6 py-6 border-slate-50">
+                          <td className="px-4 py-3 border-slate-50">
                             <div className="flex flex-wrap gap-2">
                               {(Array.isArray(u.roles) ? u.roles : [u.role].filter((r: any) => r != null)).map((rId: any) => (
                                 <span key={rId} className={`px-2.5 py-1 rounded-full border text-[9px] font-black uppercase tracking-widest shadow-sm ${roleColors[Number(rId)] || 'bg-slate-50'}`}>
@@ -1627,7 +1648,7 @@ export default function AdminPanel() {
                               )}
                             </div>
                           </td>
-                          <td className="px-6 py-6 text-right">
+                          <td className="px-4 py-3 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <div className="relative">
                                 <button
@@ -1861,7 +1882,7 @@ export default function AdminPanel() {
 
         {/* VIEW: YouTube Channel Management */}
         {activeView === "youtube-channels" && (isSuperAdmin || isManager) && (
-          <div className="space-y-8 animate-in slide-in-from-left-4 duration-500 pb-20">
+          <div className="space-y-4 animate-in slide-in-from-left-4 duration-500 pb-20">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div className="space-y-1">
                 <h2 className="text-2xl sm:text-3xl font-black text-devo-950 tracking-tight">YouTube <span className="text-indigo-600">Hub</span></h2>
@@ -1943,7 +1964,7 @@ export default function AdminPanel() {
               {loadingYt ? (
                 <div className="col-span-full py-20 flex justify-center"><Loader2 className="w-10 h-10 animate-spin text-indigo-500" /></div>
               ) : ytChannels.map((channel, index) => (
-                <div key={channel.id} className="bg-white p-4 sm:p-5 rounded-[1.5rem] sm:rounded-[2rem] shadow-sm hover:shadow-md border border-slate-200 hover:border-indigo-400 flex flex-col gap-4 sm:gap-5 group transition-all relative overflow-hidden">
+                <div key={channel.id} className="bg-white p-4 sm:p-5 rounded-[1.5rem] sm:rounded-2xl shadow-sm hover:shadow-md border border-slate-200 hover:border-indigo-400 flex flex-col gap-4 sm:gap-5 group transition-all relative overflow-hidden">
                   <div className="flex items-center gap-4 sm:gap-5">
                     {/* Reorder Controls */}
                     <div className="flex flex-col gap-1 pr-2 border-r border-slate-100">
@@ -2018,7 +2039,7 @@ export default function AdminPanel() {
                             <div className="flex items-center justify-between">
                               <span className="text-[8px] font-black text-indigo-600 uppercase tracking-widest flex items-center gap-1">
                                 <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                {meta.stage === 'uploads' ? '📥 Main Upload Sync' : meta.stage === 'deep_scan' ? '🔍 Deep Playlist Scan' : '⏳ Starting...'}
+                                {meta.stage === 'uploads' ? ' Main Upload Sync' : meta.stage === 'deep_scan' ? ' Deep Playlist Scan' : 'â³ Starting...'}
                                 {meta.engine && (
                                   <span className="ml-2 px-1 py-0.5 bg-indigo-100 text-indigo-700 rounded-md text-[7px] border border-indigo-200">
                                     Engine: {meta.engine}
@@ -2113,13 +2134,13 @@ export default function AdminPanel() {
             {/* Modal Logic */}
             {ytModalOpen && (
               <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[110] flex items-center justify-center p-4">
-                <div className="bg-white w-full max-w-lg rounded-[2rem] sm:rounded-[3rem] shadow-2xl overflow-hidden border border-white animate-in zoom-in duration-200">
-                  <div className="px-6 py-6 sm:p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[3rem] shadow-2xl overflow-hidden border border-white animate-in zoom-in duration-200">
+                  <div className="px-4 py-3 sm:p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
                     <h2 className="text-xl sm:text-2xl font-black text-devo-950 tracking-tight">{activeYtChannel?.id ? 'Adjust' : 'Register'} Channel</h2>
                     <button onClick={() => setYtModalOpen(false)} className="p-2 hover:bg-white rounded-full text-slate-400 transition-all shadow-sm"><X className="w-6 h-6" /></button>
                   </div>
 
-                  <div className="px-6 py-6 sm:p-8 space-y-5 sm:space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
+                  <div className="px-4 py-3 sm:p-8 space-y-5 sm:space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
                     <div className="space-y-1">
                       <label className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Display Index (Portal Order)</label>
                       <input type="number" value={activeYtChannel?.order_index || 0} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, order_index: parseInt(e.target.value) || 0 }))} className="w-full p-3 sm:p-4 bg-slate-50 border-2 border-slate-200 rounded-xl sm:rounded-2xl focus:border-indigo-500 font-black outline-none transition-all text-sm" />
@@ -2341,10 +2362,53 @@ export default function AdminPanel() {
 
         {/* VIEW: Usage Analytics - PREMIUM HIGH-FIDELITY */}
         {activeView === "usage-analytics" && isSuperAdmin && (
-          <div className="space-y-6 animate-in slide-in-from-left-4 duration-500 pb-32 max-w-7xl">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-outfit font-black text-slate-900 tracking-tight">Admin — <span className="text-indigo-600">Analytics</span></h1>
-              <p className="text-slate-400 font-bold text-[10px] uppercase tracking-wide">Daily summary and member presence.</p>
+          <div className="space-y-6 animate-in slide-in-from-left-4 duration-500 pb-12 max-w-7xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h1 className="text-2xl font-outfit font-black text-slate-900 tracking-tight">Admin — <span className="text-indigo-600">Analytics</span></h1>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase tracking-wider">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    {stats?.activeNow ?? 0} Active Now (15m)
+                  </span>
+                  {stats?.deviceBreakdown && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-bold">
+                      Mobile: {stats.deviceBreakdown.mobile} • Desktop: {stats.deviceBreakdown.desktop}
+                      {stats.deviceBreakdown.tablet > 0 ? ` • Tablet: ${stats.deviceBreakdown.tablet}` : ""}
+                    </span>
+                  )}
+                </div>
+                <p className="text-slate-400 font-bold text-[10px] uppercase tracking-wide">Daily summary, guest & member presence, and popular sections.</p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  {([7, 30, 90] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        setAnalyticsDays(d);
+                        setAnalyticsPage(1);
+                        fetchAnalytics(d);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all ${
+                        analyticsDays === d ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {d}D
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={exportAnalyticsExcel}
+                  disabled={!history.length}
+                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-sm"
+                >
+                  Export Excel
+                </button>
+              </div>
             </div>
 
             {/* Stat Cards Row - More Compact */}
@@ -2355,7 +2419,7 @@ export default function AdminPanel() {
                   <Clock className="w-3.5 h-3.5 opacity-70" />
                   <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-widest opacity-80">Total Days</span>
                 </div>
-                <h3 className="text-3xl sm:text-4xl font-black">{stats?.totalDaysActive || "0"}</h3>
+                <h3 className="text-2xl sm:text-3xl font-black">{stats?.totalDaysActive || "0"}</h3>
               </div>
 
               <div 
@@ -2367,12 +2431,15 @@ export default function AdminPanel() {
                   <Users className="w-3.5 h-3.5 opacity-70" />
                   <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-widest opacity-80">Visitors</span>
                 </div>
-                <h3 className="text-3xl sm:text-4xl font-black">
+                <h3 className="text-2xl sm:text-3xl font-black">
                   {stats?.visitorsInView 
                     ? Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(stats.visitorsInView)
                     : "0"
                   }
                 </h3>
+                <p className="text-[9px] font-bold opacity-85">
+                  Today: {stats?.todayTotal ?? 0} ({stats?.todayMembers ?? 0} members • {stats?.todayGuests ?? 0} guests)
+                </p>
               </div>
 
               <div className="bg-gradient-to-tr from-emerald-600 to-teal-500 p-4 sm:p-5 rounded-3xl text-white shadow-lg shadow-emerald-100 flex flex-col justify-between h-[130px] sm:h-[150px] relative overflow-hidden group">
@@ -2381,7 +2448,7 @@ export default function AdminPanel() {
                   <Activity className="w-3.5 h-3.5 opacity-70" />
                   <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-widest opacity-80">Avg / Day</span>
                 </div>
-                <h3 className="text-3xl sm:text-4xl font-black">{stats?.avgVisitorsPerDay || "0"}</h3>
+                <h3 className="text-2xl sm:text-3xl font-black">{stats?.avgVisitorsPerDay || "0"}</h3>
               </div>
 
               <div className="bg-gradient-to-tr from-rose-600 to-orange-500 p-4 sm:p-5 rounded-3xl text-white shadow-lg shadow-rose-100 flex flex-col justify-between h-[130px] sm:h-[150px] relative overflow-hidden group">
@@ -2391,22 +2458,26 @@ export default function AdminPanel() {
                   <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-widest opacity-80">Best Count</span>
                 </div>
                 <div>
-                  <h3 className="text-3xl sm:text-4xl font-black">{stats?.busiestCount || "0"}</h3>
+                  <h3 className="text-2xl sm:text-3xl font-black">{stats?.busiestCount || "0"}</h3>
                 </div>
               </div>
             </div>
 
             {/* Activity Trend - Premium Line Graph with Axes */}
-            <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-100 shadow-xl space-y-8">
+            <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-100 shadow-xl space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div className="flex items-center gap-3">
                   <Activity className="w-5 h-5 text-indigo-600" />
                   <h2 className="text-[10px] font-black uppercase tracking-widest text-slate-400">Activity Analytics</h2>
                 </div>
-                <div className="hidden sm:flex items-center gap-6">
-                  <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-5">
+                  <div className="flex items-center gap-1.5">
                     <div className="w-3 h-3 rounded-full bg-indigo-600 shadow-sm" />
-                    <span className="text-[9px] font-black uppercase text-slate-400">Total Visitors</span>
+                    <span className="text-[9px] font-black uppercase text-slate-500">Total</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-sm" />
+                    <span className="text-[9px] font-black uppercase text-slate-500">Guests</span>
                   </div>
                 </div>
               </div>
@@ -2467,6 +2538,26 @@ export default function AdminPanel() {
                       className="drop-shadow-xl"
                     />
 
+                    {/* Guests Line Path */}
+                    <path
+                      d={(history || []).slice(0, 15).reverse().reduce((acc, curr, i, arr) => {
+                        if (arr.length <= 1) return "";
+                        const maxCount = Math.max(...(history || []).map(h => h.count), 1);
+                        const x = (i / (Math.min(history.length, 15) - 1)) * 1000;
+                        const y = 200 - ((curr.guestCount || 0) / maxCount) * 180 - 10;
+                        if (i === 0) return `M ${x} ${y}`;
+                        const prev = arr[i - 1];
+                        const px = ((i - 1) / (Math.min(history.length, 15) - 1)) * 1000;
+                        const py = 200 - ((prev.guestCount || 0) / maxCount) * 180 - 10;
+                        return `${acc} C ${px + (x - px) / 2} ${py} ${px + (x - px) / 2} ${y} ${x} ${y}`;
+                      }, "")}
+                      fill="none"
+                      stroke="#10b981"
+                      strokeWidth="3"
+                      strokeDasharray="6 4"
+                      strokeLinecap="round"
+                    />
+
                     {/* Area Fill (Smooth Spline) */}
                     <path
                       d={(history || []).slice(0, 15).reverse().reduce((acc, curr, i, arr) => {
@@ -2520,9 +2611,46 @@ export default function AdminPanel() {
               </div>
             </div>
 
+            {/* Top Sections & Top Channels */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-100 shadow-sm space-y-3">
+                <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-500">Top Sections ({analyticsDays}D)</h3>
+                {topPages.length === 0 ? (
+                  <p className="text-xs text-slate-400 font-semibold py-4 text-center">No page views recorded yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {topPages.map((p) => (
+                      <div key={p.path} className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+                        <span className="text-xs font-bold text-slate-700 truncate">
+                          {p.path === "/" ? "Home (/)" : p.path}
+                        </span>
+                        <span className="text-xs font-black text-indigo-600 font-mono shrink-0">{p.hits}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-100 shadow-sm space-y-3">
+                <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-500">Top Channels ({analyticsDays}D)</h3>
+                {topChannels.length === 0 ? (
+                  <p className="text-xs text-slate-400 font-semibold py-4 text-center">No channel opens recorded yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {topChannels.map((c) => (
+                      <div key={c.channelId} className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+                        <span className="text-xs font-bold text-slate-700 truncate">{c.name}</span>
+                        <span className="text-xs font-black text-emerald-600 font-mono shrink-0">{c.hits}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Daily Visitors Table Wrapper - Slimmed */}
             <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
-              <div className="p-6 sm:p-8 space-y-6">
+              <div className="p-4 sm:p-5 space-y-6">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div className="space-y-0.5">
                     <h2 className="text-xl font-black text-slate-900 tracking-tight">Visitors Feed</h2>
@@ -2566,6 +2694,11 @@ export default function AdminPanel() {
                                 <Users className="w-3.5 h-3.5 text-indigo-600" />
                                 <span className="text-[10px] sm:text-xs font-black text-indigo-700">{day.count} <span className="opacity-60 ml-0.5">users</span></span>
                               </div>
+                              {(day.memberCount !== undefined || day.guestCount !== undefined) && (
+                                <p className="text-[10px] font-bold text-slate-400 mt-1">
+                                  {day.memberCount ?? day.count} members • {day.guestCount ?? 0} guests
+                                </p>
+                              )}
                             </td>
                             <td className="py-4 sm:py-8 text-right">
                               <button
@@ -2693,7 +2826,7 @@ export default function AdminPanel() {
 
         {/* VIEW: Attendance Machines */}
         {(activeView === "attendance-machines" && isSuperAdmin) && (
-          <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
+          <div className="space-y-4 animate-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <button
                 onClick={() => navigateToView("home")}
@@ -2733,7 +2866,7 @@ export default function AdminPanel() {
                 {/* Instructions and Global Settings */}
                 <div className="lg:col-span-1 space-y-6">
                   {/* Quick Setup Guide */}
-                  <div className="bg-gradient-to-br from-cyan-600 to-blue-700 p-6 sm:p-8 rounded-[2rem] shadow-xl text-white">
+                  <div className="bg-gradient-to-br from-cyan-600 to-blue-700 p-4 sm:p-5 rounded-2xl shadow-xl text-white">
                     <h3 className="text-lg font-black mb-4 flex items-center gap-2">
                       <Shield className="w-5 h-5" /> Quick Setup Guide
                     </h3>
@@ -2769,7 +2902,7 @@ export default function AdminPanel() {
                   </div>
 
                   {/* FOOTER: Global Role Pill */}
-                  <div className="bg-white p-6 sm:p-8 rounded-[2rem] shadow-xl border border-slate-200">
+                  <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xl border border-slate-200">
                     <h3 className="text-lg font-black text-devo-950 mb-6 flex items-center gap-2">
                       <Clock className="w-5 h-5 text-orange-500" /> Prasadam Count Settings
                     </h3>
@@ -2848,7 +2981,7 @@ export default function AdminPanel() {
                   </div>
 
                   {/* Add New Machine */}
-                  <div className="bg-white p-6 sm:p-8 rounded-[2rem] shadow-xl border border-slate-200">
+                  <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xl border border-slate-200">
                     <h3 className="text-lg font-black text-devo-950 mb-6 flex items-center gap-2">
                       <Plus className="w-5 h-5 text-cyan-500" /> Authorize New Machine
                     </h3>
@@ -2880,7 +3013,7 @@ export default function AdminPanel() {
 
                 {/* Machine List */}
                 <div className="lg:col-span-2">
-                  <div className="bg-white rounded-[2.5rem] shadow-xl border border-slate-200 overflow-hidden">
+                  <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
                     <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
                       <h3 className="font-black text-xl text-devo-950 uppercase tracking-tight">Authorized Devices</h3>
                       <div className="px-4 py-1 bg-cyan-50 text-cyan-600 rounded-full text-[10px] font-black uppercase">{attendanceMachines.length} Active</div>
@@ -2890,16 +3023,16 @@ export default function AdminPanel() {
                       <table className="w-full">
                         <thead>
                           <tr className="bg-white border-b border-slate-100">
-                            <th className="px-8 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Device Info</th>
-                            <th className="px-8 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Window</th>
-                            <th className="px-8 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                            <th className="px-8 py-5 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Actions</th>
+                            <th className="px-4 py-2.5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Device Info</th>
+                            <th className="px-4 py-2.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Window</th>
+                            <th className="px-4 py-2.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
+                            <th className="px-4 py-2.5 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
                           {attendanceMachines.map((m) => (
                             <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50 transition-colors group">
-                              <td className="px-8 py-6">
+                              <td className="px-4 py-3">
                                 <div className="flex items-center gap-4">
                                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${m.is_active ? 'bg-cyan-50 text-cyan-600' : 'bg-slate-100 text-slate-400'}`}>
                                     <HardDrive className="w-5 h-5" />
@@ -2923,7 +3056,7 @@ export default function AdminPanel() {
                                   </div>
                                 </div>
                               </td>
-                              <td className="px-8 py-6">
+                              <td className="px-4 py-3">
                                 <div className="flex items-center justify-center gap-2">
                                   <input
                                     type="time"
@@ -2948,7 +3081,7 @@ export default function AdminPanel() {
                                   />
                                 </div>
                               </td>
-                              <td className="px-8 py-6 text-center">
+                              <td className="px-4 py-3 text-center">
                                 <button
                                   onClick={() => updateMachineSettings(m.id, { is_active: !m.is_active })}
                                   className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${m.is_active ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-slate-100 text-slate-400 border border-slate-200'}`}
@@ -2956,7 +3089,7 @@ export default function AdminPanel() {
                                   {m.is_active ? "Enabled" : "Disabled"}
                                 </button>
                               </td>
-                              <td className="px-8 py-6 text-right">
+                              <td className="px-4 py-3 text-right">
                                 <button onClick={() => deleteMachine(m.id)} className="p-2 text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all">
                                   <Trash2 className="w-5 h-5" />
                                 </button>
@@ -3033,7 +3166,7 @@ export default function AdminPanel() {
                 </div>
 
                 {/* Quick Add Form */}
-                <div className="bg-gradient-to-r from-indigo-600 to-purple-700 p-8 rounded-[2.5rem] shadow-2xl text-white">
+                <div className="bg-gradient-to-r from-indigo-600 to-purple-700 p-8 rounded-2xl shadow-2xl text-white">
                   <h3 className="text-lg font-black mb-6 flex items-center gap-2">
                     <UserPlus className="w-6 h-6" /> Single Mapping Entry
                   </h3>
@@ -3114,8 +3247,8 @@ export default function AdminPanel() {
                     if (mappingSearch && machineMappings.length === 0) return null;
 
                     return (
-                      <div key={m.id} className="bg-white rounded-[2.5rem] shadow-xl border border-slate-100 overflow-hidden flex flex-col">
-                        <div className="p-6 sm:p-8 bg-slate-50 border-b border-slate-100 flex justify-between items-center">
+                      <div key={m.id} className="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col">
+                        <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-100 flex justify-between items-center">
                           <div>
                             <h4 className="text-lg font-black text-devo-950">{m.description}</h4>
                             <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{m.serial_number}</div>
@@ -3172,8 +3305,8 @@ export default function AdminPanel() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-8">
-                <div className="bg-gradient-to-r from-cyan-600 to-blue-700 p-8 rounded-[2.5rem] shadow-2xl text-white">
+              <div className="space-y-4">
+                <div className="bg-gradient-to-r from-cyan-600 to-blue-700 p-8 rounded-2xl shadow-2xl text-white">
                   <h3 className="text-lg font-black mb-6 flex items-center gap-2">
                     <Monitor className="w-6 h-6" /> Assign Virtual Machine Incharge
                   </h3>
@@ -3268,8 +3401,8 @@ export default function AdminPanel() {
                   </form>
                 </div>
 
-                <div className="bg-white rounded-[2.5rem] shadow-xl border border-slate-100 overflow-hidden">
-                  <div className="p-6 sm:p-8 bg-slate-50 border-b border-slate-100">
+                <div className="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+                  <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-100">
                     <h4 className="text-lg font-black text-devo-950">Current Virtual Machine Incharge Assignments</h4>
                   </div>
                   <div className="overflow-x-auto">
@@ -3358,7 +3491,7 @@ export default function AdminPanel() {
 
         {/* VIEW: Notification Center (Broadcast) */}
         {activeView === "notifications" && isManager && (
-          <div className="space-y-8 animate-in slide-in-from-right-4 duration-500 pb-20">
+          <div className="space-y-4 animate-in slide-in-from-right-4 duration-500 pb-20">
             <button
               onClick={() => navigateToView("home")}
               className="flex items-center gap-2 text-devo-600 font-black uppercase tracking-widest text-xs hover:gap-3 transition-all"
@@ -3367,7 +3500,7 @@ export default function AdminPanel() {
             </button>
 
             <div className="max-w-3xl mx-auto">
-              <div className="bg-white p-8 sm:p-12 rounded-[2.5rem] shadow-2xl border border-slate-200">
+              <div className="bg-white p-8 sm:p-12 rounded-2xl shadow-2xl border border-slate-200">
                 <div className="text-center mb-10">
                   <div className="w-20 h-20 bg-purple-50 rounded-3xl flex items-center justify-center mx-auto mb-4 border border-purple-100 shadow-sm">
                     <Mail className="w-10 h-10 text-purple-600" />
@@ -3504,7 +3637,7 @@ export default function AdminPanel() {
               </div>
 
               {/* Broadcast History List */}
-              <div className="mt-8 sm:mt-12 bg-white/50 backdrop-blur-sm p-4 sm:p-10 rounded-[2.5rem] border border-slate-200">
+              <div className="mt-8 sm:mt-12 bg-white/50 backdrop-blur-sm p-4 sm:p-10 rounded-2xl border border-slate-200">
                 <h3 className="text-lg sm:text-xl font-black font-outfit text-devo-950 mb-6 flex items-center gap-3">
                   <Clock className="w-5 h-5 text-slate-400" /> Recent Activity
                 </h3>
@@ -3517,7 +3650,7 @@ export default function AdminPanel() {
 
         {/* VIEW: Attendance Tracing */}
         {activeView === "attendance-tracing" && (
-          <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-500 max-w-none">
+          <div className="space-y-4 animate-in slide-in-from-bottom-4 duration-500 max-w-none">
             <button
               onClick={() => navigateToView("home")}
               className="flex items-center gap-2 text-devo-600 font-black uppercase tracking-widest text-xs hover:gap-3 transition-all"
@@ -3530,7 +3663,7 @@ export default function AdminPanel() {
 
         {/* VIEW: BCDB Portal */}
         {activeView === "bcdb" && (
-          <div className="space-y-6 sm:space-y-10 animate-in slide-in-from-bottom-4 duration-500 max-w-none">
+          <div className="space-y-6 sm:space-y-4 animate-in slide-in-from-bottom-4 duration-500 max-w-none">
             <div className="px-1">
               <button onClick={() => navigateToView("home")} className="flex items-center gap-2 text-indigo-600 font-black uppercase tracking-widest text-[10px] sm:text-xs hover:gap-3 transition-all bg-white/80 backdrop-blur-md px-4 py-2 rounded-full border border-indigo-100 shadow-sm">
                 <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4 rotate-180" /> Back to Dashboard
@@ -3542,7 +3675,7 @@ export default function AdminPanel() {
 
         {/* VIEW: Policy Manual Admin */}
         {activeView === "policies" && (
-          <div className="space-y-6 sm:space-y-10 animate-in slide-in-from-bottom-4 duration-500 max-w-none">
+          <div className="space-y-6 sm:space-y-4 animate-in slide-in-from-bottom-4 duration-500 max-w-none">
             <div className="px-1">
               <button onClick={() => navigateToView("home")} className="flex items-center gap-2 text-indigo-600 font-black uppercase tracking-widest text-[10px] sm:text-xs hover:gap-3 transition-all bg-white/80 backdrop-blur-md px-4 py-2 rounded-full border border-indigo-100 shadow-sm">
                 <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4 rotate-180" /> Back to Dashboard

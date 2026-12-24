@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days cache
+const REVALIDATE_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes before background refresh
 
 interface StoreAccessCacheObj {
   userId?: string;
@@ -12,8 +13,9 @@ interface StoreAccessCacheObj {
 }
 
 let globalStoreAccessCache: StoreAccessCacheObj | null = null;
+const inflightStoreAccess = new Map<string, Promise<StoreAccessCacheObj | null>>();
 
-function readCachedAccess(currentUserId?: string): { hasAccess: boolean; isAdmin: boolean } | null {
+function readCachedAccess(currentUserId?: string): StoreAccessCacheObj | null {
   if (typeof window === "undefined" || !currentUserId) return null;
 
   try {
@@ -31,12 +33,17 @@ function readCachedAccess(currentUserId?: string): { hasAccess: boolean; isAdmin
     if (userCached) {
       const parsed = JSON.parse(userCached);
       if (typeof parsed === "boolean") {
-        return { hasAccess: parsed, isAdmin: false };
+        return { userId: currentUserId, hasAccess: parsed, isAdmin: false, updatedAt: 0 };
       }
       if (parsed && typeof parsed === "object" && typeof parsed.hasAccess === "boolean") {
         const isFresh = !parsed.updatedAt || (Date.now() - parsed.updatedAt < CACHE_TTL_MS);
         if (isFresh) {
-          return { hasAccess: parsed.hasAccess, isAdmin: !!parsed.isAdmin };
+          return {
+            userId: currentUserId,
+            hasAccess: parsed.hasAccess,
+            isAdmin: !!parsed.isAdmin,
+            updatedAt: parsed.updatedAt || 0,
+          };
         }
       }
     }
@@ -53,70 +60,71 @@ export function useStoreAccess(session: any) {
 
   const [hasStoreAccess, setHasStoreAccess] = useState<boolean>(false);
   const [isStoreAdmin, setIsStoreAdmin] = useState<boolean>(false);
-  // Guard ref: prevents duplicate fetch when session object re-renders but user hasn't changed
-  const isFetchingRef = React.useRef(false);
-  const lastFetchedUserId = React.useRef<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
-
-    // Synchronously set cached values after mount to avoid SSR hydration mismatch
-    const isMemoryCached = globalStoreAccessCache && (currentUserId ? globalStoreAccessCache.userId === currentUserId : true);
-    if (isMemoryCached && globalStoreAccessCache) {
-      setHasStoreAccess(globalStoreAccessCache.hasAccess);
-      setIsStoreAdmin(globalStoreAccessCache.isAdmin);
-    } else {
-      const cached = readCachedAccess(currentUserId);
-      if (cached) {
-        setHasStoreAccess(cached.hasAccess);
-        setIsStoreAdmin(cached.isAdmin);
-      }
-    }
 
     if (!currentUserId || !accessToken) {
       return;
     }
 
-    // Prevent duplicate fetches if user hasn't changed or a fetch is already in-flight
-    if (isFetchingRef.current || lastFetchedUserId.current === currentUserId) {
-      return;
+    // Synchronously set cached values after mount to avoid SSR hydration mismatch
+    const activeCache =
+      globalStoreAccessCache && globalStoreAccessCache.userId === currentUserId
+        ? globalStoreAccessCache
+        : readCachedAccess(currentUserId);
+
+    if (activeCache) {
+      globalStoreAccessCache = activeCache;
+      setHasStoreAccess(activeCache.hasAccess);
+      setIsStoreAdmin(activeCache.isAdmin);
+
+      // Skip network call if revalidated recently (within 5 minutes)
+      if (activeCache.updatedAt && Date.now() - activeCache.updatedAt < REVALIDATE_INTERVAL_MS) {
+        return;
+      }
     }
 
     const checkAccess = async () => {
-      isFetchingRef.current = true;
-      lastFetchedUserId.current = currentUserId;
-      try {
-        const res = await fetch('/api/store/auth', {
-          cache: 'no-store',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`
-          }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const hasAccess = !!data.access;
-          const isAdmin = !!data.storeUser?.is_store_admin;
-          const updatedAt = Date.now();
-
-          globalStoreAccessCache = { userId: currentUserId, hasAccess, isAdmin, updatedAt };
-
+      let promise = inflightStoreAccess.get(currentUserId);
+      if (!promise) {
+        promise = (async () => {
           try {
-            const cacheObj: StoreAccessCacheObj = { userId: currentUserId, hasAccess, isAdmin, updatedAt };
-            localStorage.setItem(`store_access_${currentUserId}`, JSON.stringify(cacheObj));
-            localStorage.removeItem("store_access_last_known");
+            const res = await fetch('/api/store/auth', {
+              cache: 'no-store',
+              headers: {
+                'Authorization': `Bearer ${accessToken}`
+              }
+            });
+            if (!res.ok) return null;
+            const data = await res.json();
+            const cacheObj: StoreAccessCacheObj = {
+              userId: currentUserId,
+              hasAccess: !!data.access,
+              isAdmin: !!data.storeUser?.is_store_admin,
+              updatedAt: Date.now()
+            };
+            globalStoreAccessCache = cacheObj;
+            try {
+              localStorage.setItem(`store_access_${currentUserId}`, JSON.stringify(cacheObj));
+              localStorage.removeItem("store_access_last_known");
+            } catch {
+              // ignore localStorage errors
+            }
+            return cacheObj;
           } catch {
-            // ignore localStorage errors
+            return null;
+          } finally {
+            inflightStoreAccess.delete(currentUserId);
           }
+        })();
+        inflightStoreAccess.set(currentUserId, promise);
+      }
 
-          if (mounted) {
-            setHasStoreAccess(hasAccess);
-            setIsStoreAdmin(isAdmin);
-          }
-        }
-      } catch (err) {
-        // silently fail
-      } finally {
-        isFetchingRef.current = false;
+      const result = await promise;
+      if (mounted && result) {
+        setHasStoreAccess(result.hasAccess);
+        setIsStoreAdmin(result.isAdmin);
       }
     };
 

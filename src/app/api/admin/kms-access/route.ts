@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth-utils";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
+import { query } from '@/lib/db';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -119,7 +120,7 @@ export async function POST(req: NextRequest) {
     const accessMode = body?.access_mode;
     const rawEmails: string[] = Array.isArray(body?.allowed_emails) ? body.allowed_emails : [];
 
-    if (!["all", "bcdb", "selected"].includes(accessMode)) {
+    if (!["all", "bcdb", "selected", "bcdb_and_selected"].includes(accessMode)) {
       return NextResponse.json({ error: "Invalid access_mode" }, { status: 400 });
     }
 
@@ -131,19 +132,47 @@ export async function POST(req: NextRequest) {
       )
     );
 
-    const { data, error } = await supabase
+    const payload = {
+      id: "kms_portal",
+      access_mode: accessMode,
+      allowed_emails: normalizedEmails,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { data, error } = await supabase
       .from("portal_access_settings")
-      .upsert(
-        {
-          id: "kms_portal",
-          access_mode: accessMode,
-          allowed_emails: normalizedEmails,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      )
+      .upsert(payload, { onConflict: "id" })
       .select()
       .single();
+
+    // Auto-update old CHECK constraint if DB still only allows ('all', 'bcdb', 'selected')
+    if (
+      error &&
+      (error.code === "23514" ||
+        error.message?.includes("portal_access_settings_access_mode_check") ||
+        error.message?.includes("check constraint"))
+    ) {
+      try {
+        await query(
+          `ALTER TABLE public.portal_access_settings
+             DROP CONSTRAINT IF EXISTS portal_access_settings_access_mode_check;`
+        );
+        await query(
+          `ALTER TABLE public.portal_access_settings
+             ADD CONSTRAINT portal_access_settings_access_mode_check
+             CHECK (access_mode IN ('all', 'bcdb', 'selected', 'bcdb_and_selected'));`
+        );
+        const retry = await supabase
+          .from("portal_access_settings")
+          .upsert(payload, { onConflict: "id" })
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      } catch {
+        // Keep original error if constraint update fails
+      }
+    }
 
     if (error) {
       if (error.code === "42P01" || error.message?.includes("does not exist")) {

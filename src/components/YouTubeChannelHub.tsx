@@ -40,6 +40,8 @@ interface Channel {
 
 const tabs = [
   { id: "videos", label: "Videos", icon: Play },
+  { id: "live", label: "Live", icon: Radio },
+  { id: "shorts", label: "Shorts", icon: Film },
   { id: "playlists", label: "Playlists", icon: Layers },
   { id: "favorites", label: "Watch Later", icon: Clock },
 ];
@@ -67,6 +69,7 @@ export default function YouTubeChannelHub() {
   const [isLive, setIsLive] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [favoriteVideos, setFavoriteVideos] = useState<VideoItem[]>([]);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [favoriteChannels, setFavoriteChannels] = useState<string[]>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -119,7 +122,8 @@ export default function YouTubeChannelHub() {
     
     const session = await getOfflineSafeSession();
     if (!session) {
-      window.dispatchEvent(new CustomEvent("show-policy"));
+      notify("Please login to save favorites", "error");
+      router.push("/login");
       return;
     }
 
@@ -196,10 +200,42 @@ export default function YouTubeChannelHub() {
   }, [selectedChannelIds, activeSearchQuery]);
 
   const fetchedRef = useRef<Set<string>>(new Set());
+  const inFlightPrefetchRef = useRef<Set<string>>(new Set());
+  const sessionTokenRef = useRef<string | null | undefined>(undefined);
+  const contentCacheRef = useRef<Record<string, any>>({});
   const currentTimeRef = useRef<number>(0);
   const currentDurationRef = useRef<number>(0);
   const playerInstanceRef = useRef<any>(null);
   const lastProgressSyncRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    contentCacheRef.current = contentCache;
+  }, [contentCache]);
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        if (mounted) {
+          sessionTokenRef.current = session?.access_token ?? null;
+          setIsLoggedIn(!!session);
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          sessionTokenRef.current = null;
+          setIsLoggedIn(false);
+        }
+      });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      sessionTokenRef.current = session?.access_token ?? null;
+      setIsLoggedIn(!!session);
+    });
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     // Reset time tracking when video changes
@@ -311,7 +347,7 @@ export default function YouTubeChannelHub() {
     };
 
     fetchChannels();
-  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const urlChannelId = searchParams.get("channel");
@@ -436,7 +472,8 @@ export default function YouTubeChannelHub() {
     // 1. Check Session First
     const session = await getOfflineSafeSession();
     if (!session) {
-      window.dispatchEvent(new CustomEvent("show-policy"));
+      notify("Please login to save favorites", "error");
+      router.push("/login");
       return;
     }
 
@@ -574,29 +611,142 @@ export default function YouTubeChannelHub() {
     return () => observer.disconnect();
   }, [filteredChannelsCount, activeChannel, activeTab]);
 
+  const getFastAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    if (sessionTokenRef.current !== undefined) {
+      return sessionTokenRef.current ? { "Authorization": `Bearer ${sessionTokenRef.current}` } : {};
+    }
+    const session = await getOfflineSafeSession();
+    sessionTokenRef.current = session?.access_token ?? null;
+    return session?.access_token ? { "Authorization": `Bearer ${session.access_token}` } : {};
+  }, []);
+
+  const prefetchChannel = useCallback(async (channelId: string) => {
+    const cacheKey = `${channelId}-videos-main`;
+    if (fetchedRef.current.has(cacheKey) || inFlightPrefetchRef.current.has(cacheKey)) return;
+    if (contentCacheRef.current[channelId]?.["videos"]?.["main"]?.items?.length > 0) return;
+
+    // Check localStorage cache first
+    try {
+      const saved = localStorage.getItem(`yt_ch_cache_v3_${channelId}_videos`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.items?.length > 0 && Date.now() - (parsed.ts || 0) < 15 * 60 * 1000) {
+          fetchedRef.current.add(cacheKey);
+          setContentCache((prev) => ({
+            ...prev,
+            [channelId]: {
+              ...(prev[channelId] || {}),
+              videos: {
+                ...(prev[channelId]?.videos || {}),
+                main: { items: parsed.items, token: parsed.nextPageToken || "" }
+              }
+            }
+          }));
+          if (parsed.channelLogo) {
+            setLogoCache((prev) => ({ ...prev, [channelId]: parsed.channelLogo }));
+          }
+          // If fresh (< 2 min), no need to network prefetch
+          if (Date.now() - (parsed.ts || 0) < 2 * 60 * 1000) return;
+        }
+      }
+    } catch {
+      // ignore localStorage errors
+    }
+
+    inFlightPrefetchRef.current.add(cacheKey);
+    try {
+      const headers = await getFastAuthHeaders();
+      const res = await fetch(`/api/youtube?channelId=${channelId}&type=videos&pageToken=`, { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.items)) {
+        fetchedRef.current.add(cacheKey);
+        setContentCache((prev) => ({
+          ...prev,
+          [channelId]: {
+            ...(prev[channelId] || {}),
+            videos: {
+              ...(prev[channelId]?.videos || {}),
+              main: { items: data.items, token: data.nextPageToken || "" }
+            }
+          }
+        }));
+        if (data.channelLogo) {
+          setLogoCache((prev) => ({ ...prev, [channelId]: data.channelLogo }));
+        }
+        try {
+          localStorage.setItem(`yt_ch_cache_v3_${channelId}_videos`, JSON.stringify({
+            items: data.items,
+            nextPageToken: data.nextPageToken || "",
+            channelLogo: data.channelLogo || "",
+            ts: Date.now()
+          }));
+        } catch {
+          // ignore quota errors
+        }
+      }
+    } catch {
+      // silent prefetch failure
+    } finally {
+      inFlightPrefetchRef.current.delete(cacheKey);
+    }
+  }, [getFastAuthHeaders]);
+
   const fetchContent = useCallback(async (channel: Channel, tab: string, isLoadMore = false) => {
     if (!channel) return;
     const pId = activePlaylistId || "main";
     const cacheKey = `${channel.channel_id}-${tab}-${pId}`;
     if (!isLoadMore && fetchedRef.current.has(cacheKey)) return;
 
+    let hydratedFromLocal = false;
+    let localIsFresh = false;
+    if (!isLoadMore && !activePlaylistId && tab !== "live") {
+      try {
+        const saved = localStorage.getItem(`yt_ch_cache_v3_${channel.channel_id}_${tab}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed?.items?.length > 0 && Date.now() - (parsed.ts || 0) < 15 * 60 * 1000) {
+            hydratedFromLocal = true;
+            localIsFresh = Date.now() - (parsed.ts || 0) < 2 * 60 * 1000;
+            setContentCache((prev) => ({
+              ...prev,
+              [channel.channel_id]: {
+                ...(prev[channel.channel_id] || {}),
+                [tab]: {
+                  ...(prev[channel.channel_id]?.[tab] || {}),
+                  [pId]: { items: parsed.items, token: parsed.nextPageToken || "" }
+                }
+              }
+            }));
+            if (parsed.channelLogo) {
+              setLogoCache((prev) => ({ ...prev, [channel.channel_id]: parsed.channelLogo }));
+            }
+          }
+        }
+      } catch {
+        // ignore localStorage errors
+      }
+    }
+
     if (isLoadMore) setLoadMoreLoading(true);
     else {
-      setLoading(true);
+      if (!hydratedFromLocal) setLoading(true);
       fetchedRef.current.add(cacheKey);
     }
     setError(null);
 
+    if (hydratedFromLocal && localIsFresh && !isLoadMore) {
+      setLoading(false);
+      return;
+    }
+
     try {
-      const pageToken = isLoadMore ? nextPageToken : "";
+      const currentToken = contentCacheRef.current[channel.channel_id]?.[tab]?.[pId]?.token || "";
+      const pageToken = isLoadMore ? currentToken : "";
       const plParam = activePlaylistId ? `&playlistId=${activePlaylistId}` : "";
-      const tParam = `&_t=${Date.now()}`;
+      const tParam = tab === "live" ? `&_t=${Date.now()}` : "";
       
-      const session = await getOfflineSafeSession();
-      const headers: Record<string, string> = {};
-      if (session) {
-        headers["Authorization"] = `Bearer ${session.access_token}`;
-      }
+      const headers = await getFastAuthHeaders();
 
       const res = await fetch(`/api/youtube?channelId=${channel.channel_id}&type=${tab}&pageToken=${pageToken}${plParam}${tParam}`, { headers });
 
@@ -604,7 +754,7 @@ export default function YouTubeChannelHub() {
       
       if (!res.ok) {
         fetchedRef.current.delete(cacheKey);
-        if (!contentCache[channel.channel_id]?.[tab]?.[pId]?.items?.length) {
+        if (!contentCacheRef.current[channel.channel_id]?.[tab]?.[pId]?.items?.length && !hydratedFromLocal) {
           const serverDetails = typeof data?.details === "string"
             ? data.details
             : data?.details?.error?.message;
@@ -635,9 +785,21 @@ export default function YouTubeChannelHub() {
       if (data.channelLogo) {
         setLogoCache((prev) => ({ ...prev, [channel.channel_id]: data.channelLogo }));
       }
+
+      if (!isLoadMore && !activePlaylistId && tab !== "live" && Array.isArray(data.items)) {
+        try {
+          localStorage.setItem(`yt_ch_cache_v3_${channel.channel_id}_${tab}`, JSON.stringify({
+            items: data.items,
+            nextPageToken: data.nextPageToken || "",
+            channelLogo: data.channelLogo || "",
+            ts: Date.now()
+          }));
+        } catch {
+          // ignore quota errors
+        }
+      }
     } catch (err) {
-      const pId = activePlaylistId || "main";
-      const hasCachedItems = contentCache[channel.channel_id]?.[tab]?.[pId]?.items?.length > 0;
+      const hasCachedItems = hydratedFromLocal || contentCacheRef.current[channel.channel_id]?.[tab]?.[pId]?.items?.length > 0;
       if (!hasCachedItems) {
         setError(err instanceof Error && err.message ? err.message : "Could not load content.");
       }
@@ -646,7 +808,7 @@ export default function YouTubeChannelHub() {
       setLoading(false);
       setLoadMoreLoading(false);
     }
-  }, [nextPageToken, activePlaylistId, contentCache]);
+  }, [activePlaylistId, getFastAuthHeaders]);
 
   useEffect(() => {
     if (activeChannel && activeTab !== "favorites") {
@@ -655,6 +817,24 @@ export default function YouTubeChannelHub() {
       fetchFavorites();
     }
   }, [activeChannel, activeTab, activePlaylistId, fetchContent, fetchFavorites]);
+
+  useEffect(() => {
+    if (!activeChannel?.channel_id || typeof window === "undefined") return;
+    try {
+      const key = `se_ch_open_${activeChannel.channel_id}`;
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+      void fetch("/api/analytics/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "channel_open",
+          channelId: activeChannel.channel_id,
+          label: activeChannel.name,
+        }),
+      }).catch(() => {});
+    } catch {}
+  }, [activeChannel?.channel_id, activeChannel?.name]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -937,13 +1117,17 @@ export default function YouTubeChannelHub() {
     return (
       <div className="min-h-screen bg-slate-50 py-10 sm:py-16 px-4">
         <div className="max-w-7xl mx-auto space-y-10 sm:space-y-16">
-          <div className="text-center space-y-3 sm:space-y-5 mx-auto animate-in fade-in slide-in-from-top-4 duration-700">
-            <h1 className="text-3xl sm:text-6xl font-outfit font-black text-devo-950 tracking-tight leading-tight">
-              Spiritual <span className="text-transparent bg-clip-text bg-gradient-to-r from-devo-600 to-accent-gold">Library</span>
-            </h1>
-            <p className="text-xs sm:text-base text-devo-800 font-bold opacity-60 uppercase tracking-[0.2em]">Select a channel or search below</p>
+          <div className="mx-auto max-w-5xl rounded-3xl bg-gradient-to-r from-orange-50 via-amber-50/90 to-rose-50 border border-orange-200/80 shadow-lg shadow-orange-200/30 px-4 py-5 sm:px-8 sm:py-6 animate-in fade-in slide-in-from-top-4 duration-500">
+            <div className="text-center space-y-1.5">
+              <h1 className="text-2xl sm:text-4xl font-outfit font-black text-devo-950 tracking-tight leading-tight">
+                Spiritual <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">Library</span>
+              </h1>
+              <p className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/80 border border-orange-200/60 text-[10px] sm:text-xs font-extrabold text-orange-700 uppercase tracking-[0.18em] shadow-sm">
+                Select a channel or search below
+              </p>
+            </div>
             
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 mt-8 sm:mt-12 max-w-4xl mx-auto px-4">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 mt-4 sm:mt-5 max-w-4xl mx-auto">
               {/* Search Bar Container */}
               <form 
                 onSubmit={(e) => {
@@ -952,13 +1136,12 @@ export default function YouTubeChannelHub() {
                 }}
                 className="relative flex-1 group"
               >
-                <div className="absolute inset-0 bg-devo-500/10 blur-2xl rounded-full opacity-0 group-focus-within:opacity-100 transition-opacity" />
                 <div className="relative flex items-center">
-                  <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-devo-400" />
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-orange-500" />
                   <input 
                     type="text"
-                    placeholder="Search across wisdom library..."
-                    className="w-full pl-14 pr-32 py-4 sm:py-5 bg-white border-2 border-slate-100 rounded-[2rem] font-bold text-sm sm:text-base shadow-xl focus:border-devo-500 outline-none transition-all placeholder:text-slate-300"
+                    placeholder="Search channels by name..."
+                    className="w-full pl-11 pr-28 py-3 sm:py-3.5 bg-white border-2 border-orange-200/80 rounded-2xl font-semibold text-sm sm:text-base text-slate-800 shadow-md shadow-orange-100/60 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all placeholder:text-slate-400"
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
@@ -969,17 +1152,15 @@ export default function YouTubeChannelHub() {
                   />
                   
                   {/* Action Button inside Input container */}
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                    {isSearchingGlobal ? (
-                      <Loader2 className="w-5 h-5 animate-spin text-devo-500 mr-2" />
-                    ) : searchQuery.trim() ? (
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                    {searchQuery.trim() ? (
                       <button
                         type="button"
                         onClick={() => {
                           setSearchQuery("");
                           setActiveSearchQuery("");
                         }}
-                        className="p-1 rounded-full hover:bg-slate-100 text-slate-400 transition-colors"
+                        className="p-1.5 rounded-full hover:bg-orange-50 text-slate-400 hover:text-orange-600 transition-colors"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -987,8 +1168,8 @@ export default function YouTubeChannelHub() {
                     
                     <button
                       type="submit"
-                      disabled={searchQuery.length < 3}
-                      className="px-4 py-2 bg-devo-600 hover:bg-devo-700 disabled:bg-slate-100 disabled:text-slate-400 text-white rounded-full text-xs font-black uppercase tracking-widest shadow-md transition-all active:scale-95 whitespace-nowrap"
+                      disabled={searchQuery.length < 2}
+                      className="px-4 py-1.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 text-white rounded-xl text-[11px] font-black uppercase tracking-wider shadow-sm transition-all active:scale-95 whitespace-nowrap"
                     >
                       Search
                     </button>
@@ -997,13 +1178,13 @@ export default function YouTubeChannelHub() {
               </form>
 
               {/* Action Group */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 {/* Favorites Shortcut */}
                 <button 
                   onClick={() => router.push(`${pathname}?tab=favorites`)}
-                  className="flex-1 sm:flex-none h-[52px] sm:h-[60px] px-6 flex items-center justify-center gap-2.5 bg-white border-2 border-orange-50 hover:border-orange-100 rounded-[2rem] font-black text-[10px] uppercase tracking-widest text-orange-600 shadow-xl transition-all hover:scale-[1.02] hover:bg-orange-50/30 active:scale-95 whitespace-nowrap group"
+                  className="flex-1 sm:flex-none h-[46px] sm:h-[52px] px-4 sm:px-5 flex items-center justify-center gap-2 bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white rounded-2xl font-black text-[10px] sm:text-[11px] uppercase tracking-wider shadow-md shadow-orange-500/25 transition-all hover:scale-[1.02] active:scale-95 whitespace-nowrap group"
                 >
-                  <Clock className="w-4 h-4 text-orange-500 group-hover:scale-125 transition-transform" />
+                  <Clock className="w-4 h-4 text-white group-hover:rotate-12 transition-transform" />
                   <span>Watch Later</span>
                 </button>
 
@@ -1011,15 +1192,15 @@ export default function YouTubeChannelHub() {
                 <div className="relative flex-1 sm:flex-none" ref={filterRef}>
                   <button 
                     onClick={() => setIsFilterOpen(!isFilterOpen)}
-                    className={`h-[52px] sm:h-[60px] w-full sm:w-auto px-6 flex items-center justify-center gap-3 bg-white border-2 rounded-[2rem] font-black text-[10px] uppercase tracking-widest shadow-xl transition-all hover:scale-[1.02] active:scale-95 ${
-                      selectedChannelIds.length > 0 ? "border-devo-500 text-devo-600 bg-devo-50/50" : "border-slate-100 text-slate-400"
+                    className={`h-[46px] sm:h-[52px] w-full sm:w-auto px-4 sm:px-5 flex items-center justify-center gap-2 border-2 rounded-2xl font-black text-[10px] sm:text-[11px] uppercase tracking-wider shadow-md transition-all hover:scale-[1.02] active:scale-95 whitespace-nowrap ${
+                      selectedChannelIds.length > 0 ? "bg-indigo-600 border-indigo-600 text-white shadow-indigo-500/25" : "bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50 shadow-indigo-100/60"
                     }`}
                   >
                     <SlidersHorizontal className="w-4 h-4" />
                     <span>
                       {selectedChannelIds.length === 0 ? "All Channels" : `${selectedChannelIds.length} Teachers`}
                     </span>
-                    <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${isFilterOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${isFilterOpen ? "rotate-180" : ""}`} />
                   </button>
 
                  {isFilterOpen && (
@@ -1111,7 +1292,7 @@ export default function YouTubeChannelHub() {
             <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                   <div className="flex flex-col sm:flex-row items-center justify-between border-b border-slate-200 pb-6 gap-4">
                   <div className="flex flex-col items-center sm:items-start gap-1">
-                    <h2 className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">LECTURE SEARCH RESULTS</h2>
+                    <h2 className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">CHANNEL SEARCH RESULTS</h2>
                     {selectedChannelIds.length > 0 && (
                       <p className="text-[10px] font-bold text-devo-600 uppercase tracking-widest">
                         Filtering by: {selectedChannelIds.length} Selected Teachers
@@ -1121,93 +1302,47 @@ export default function YouTubeChannelHub() {
                   <button onClick={() => { setSearchQuery(""); setActiveSearchQuery(""); setSelectedChannelIds([]); setGlobalResults({ playlists: [], videos: [] }); }} className="px-6 py-2 bg-slate-900 text-white rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all shadow-lg">Back to Library</button>
                 </div>
 
-                {isSearchingGlobal && globalResults.playlists.length === 0 && globalResults.videos.length === 0 && matchingChannels.length === 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10 py-10">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                      <div key={i} className="space-y-4 animate-pulse">
-                        <div className="w-full aspect-video rounded-[2rem] bg-slate-200" />
-                        <div className="space-y-2">
-                          <div className="h-4 bg-slate-200 rounded-full w-full" />
-                          <div className="h-3 bg-slate-200 rounded-full w-2/3" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : globalResults.playlists.length === 0 && globalResults.videos.length === 0 && matchingChannels.length === 0 && !isSearchingGlobal ? (
+                {matchingChannels.length === 0 ? (
                   <div className="py-20 text-center">
                     <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6">
                       <X className="w-8 h-8 text-slate-300" />
                     </div>
-                    <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">No matching lectures or channels found</p>
+                    <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">No matching channels found</p>
                   </div>
                 ) : (
-                  <div className="space-y-16">
-                    {/* Matching Channels Section */}
-                    {matchingChannels.length > 0 && (
-                      <div className="space-y-6">
-                        <div className="flex items-center gap-4">
-                          <Radio className="w-5 h-5 text-devo-500" />
-                          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-devo-900">Matching Channels ({matchingChannels.length})</h3>
-                          <div className="flex-1 h-px bg-gradient-to-r from-devo-100 to-transparent" />
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                          {matchingChannels.map((channel) => (
-                            <button
-                              key={channel.id}
-                              onClick={() => router.push(`${pathname}?channel=${channel.channel_id}`)}
-                              className="group flex flex-col items-center gap-2.5 p-3 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all hover:scale-[1.02] active:scale-95 text-center"
-                            >
-                              <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 relative shadow-inner flex items-center justify-center">
-                                {(typeof channel.custom_logo === 'string' && channel.custom_logo) || (typeof logoCache[channel.channel_id] === 'string' && logoCache[channel.channel_id]) ? (
-                                  <Image
-                                    src={(typeof channel.custom_logo === 'string' && channel.custom_logo) || logoCache[channel.channel_id]}
-                                    alt={channel.name}
-                                    fill
-                                    className="object-cover group-hover:scale-105 transition-transform"
-                                    unoptimized
-                                  />
-                                ) : (
-                                  <Video className="w-6 h-6 text-slate-300" />
-                                )}
-                              </div>
-                              <span className="text-xs font-black text-devo-950 uppercase line-clamp-2 leading-snug">{channel.name}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Playlists Section */}
-                    {globalResults.playlists.length > 0 && (
-                      <div className="space-y-8">
-                        <div className="flex items-center gap-4">
-                          <Layers className="w-5 h-5 text-devo-500" />
-                          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-devo-900">Found Playlists ({globalResults.playlists.length})</h3>
-                          <div className="flex-1 h-px bg-gradient-to-r from-devo-100 to-transparent" />
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
-                          {globalResults.playlists.map((item, i) => (
-                            <SearchResultItem key={item.id + i} item={item} isPlaylist={true} />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Videos Section */}
-                    {globalResults.videos.length > 0 && (
-                      <div className="space-y-8">
-                        <div className="flex items-center gap-4">
-                          <Play className="w-5 h-5 text-devo-500" />
-                          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-devo-900">Lectures & Videos ({globalResults.videos.length})</h3>
-                          <div className="flex-1 h-px bg-gradient-to-r from-devo-100 to-transparent" />
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
-                          {globalResults.videos.map((item, i) => (
-                            <SearchResultItem key={item.id + i} item={item} isPlaylist={false} />
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                  <div className="space-y-6">
+                    <div className="flex items-center gap-4">
+                      <Radio className="w-5 h-5 text-devo-500" />
+                      <h3 className="text-sm font-black uppercase tracking-[0.2em] text-devo-900">Matching Channels ({matchingChannels.length})</h3>
+                      <div className="flex-1 h-px bg-gradient-to-r from-devo-100 to-transparent" />
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                      {matchingChannels.map((channel) => (
+                        <button
+                          key={channel.id}
+                          onMouseEnter={() => prefetchChannel(channel.channel_id)}
+                          onTouchStart={() => prefetchChannel(channel.channel_id)}
+                          onClick={() => router.push(`${pathname}?channel=${channel.channel_id}`)}
+                          className="group flex flex-col items-center gap-2.5 p-3 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all hover:scale-[1.02] active:scale-95 text-center"
+                        >
+                          <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 relative shadow-inner flex items-center justify-center">
+                            {(typeof channel.custom_logo === 'string' && channel.custom_logo) || (typeof logoCache[channel.channel_id] === 'string' && logoCache[channel.channel_id]) ? (
+                              <Image
+                                src={(typeof channel.custom_logo === 'string' && channel.custom_logo) || logoCache[channel.channel_id]}
+                                alt={channel.name}
+                                fill
+                                className="object-cover group-hover:scale-105 transition-transform"
+                                unoptimized
+                                referrerPolicy="no-referrer"
+                              />
+                            ) : (
+                              <Video className="w-6 h-6 text-slate-300" />
+                            )}
+                          </div>
+                          <span className="text-xs font-black text-devo-950 uppercase line-clamp-2 leading-snug">{channel.name}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
             </div>
@@ -1216,7 +1351,7 @@ export default function YouTubeChannelHub() {
               {loadingChannels ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <div key={i} className="space-y-4 animate-pulse">
-                    <div className="w-full h-[180px] sm:h-[240px] rounded-[2rem] sm:rounded-[3rem] bg-slate-200 border border-slate-100" />
+                    <div className="w-full aspect-square rounded-3xl sm:rounded-[2rem] bg-slate-200 border border-slate-100" />
                     <div className="space-y-2 px-4 flex flex-col items-center">
                       <div className="h-3 bg-slate-200 rounded-full w-2/3" />
                       <div className="h-2 bg-slate-100 rounded-full w-1/3" />
@@ -1226,16 +1361,18 @@ export default function YouTubeChannelHub() {
               ) : (
                 <>
                   {sortedChannels
-                    .filter(c => selectedChannelIds.length === 0 || selectedChannelIds.includes(c.channel_id))
+                    .filter(c => (selectedChannelIds.length === 0 || selectedChannelIds.includes(c.channel_id)) && (!searchQuery.trim() || c.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) || (c.handle || '').toLowerCase().includes(searchQuery.trim().toLowerCase())))
                     .slice(0, visibleChannelsCount)
                     .map((channel, i) => (
                     <div 
                       key={channel.id}
+                      onMouseEnter={() => prefetchChannel(channel.channel_id)}
+                      onTouchStart={() => prefetchChannel(channel.channel_id)}
                       onClick={() => router.push(`${pathname}?channel=${channel.channel_id}`)}
                       className="group flex flex-col items-center gap-4 animate-in zoom-in duration-700 cursor-pointer relative"
                       style={{ animationDelay: `${i * 50}ms` }}
                     >
-                      <div className="relative w-full aspect-[4/5] sm:aspect-[3/4] h-auto rounded-[2rem] sm:rounded-[3rem] overflow-hidden shadow-xl transition-all duration-500 group-hover:shadow-2xl group-hover:scale-[1.05] active:scale-95 border border-slate-100 bg-slate-100">
+                      <div className="relative w-full aspect-square h-auto rounded-3xl sm:rounded-[2rem] overflow-hidden shadow-xl transition-all duration-500 group-hover:shadow-2xl group-hover:scale-[1.05] active:scale-95 border border-slate-100 bg-white">
                         {/* Favorite Toggle Button */}
                         <button
                           onClick={(e) => toggleFavoriteChannel(e, channel.channel_id)}
@@ -1256,6 +1393,7 @@ export default function YouTubeChannelHub() {
                             fill 
                             className="object-cover group-hover:scale-110 transition-transform duration-700" 
                             unoptimized 
+                            referrerPolicy="no-referrer"
                             priority={i < 8}
                             loading={i < 8 ? "eager" : "lazy"}
                           />
@@ -1273,7 +1411,7 @@ export default function YouTubeChannelHub() {
                     </div>
                   ))}
 
-                  {sortedChannels.filter(c => selectedChannelIds.length === 0 || selectedChannelIds.includes(c.channel_id)).length > visibleChannelsCount && (
+                  {sortedChannels.filter(c => (selectedChannelIds.length === 0 || selectedChannelIds.includes(c.channel_id)) && (!searchQuery.trim() || c.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) || (c.handle || '').toLowerCase().includes(searchQuery.trim().toLowerCase()))).length > visibleChannelsCount && (
                     <div ref={observerRef} className="col-span-full flex items-center justify-center py-10 w-full">
                       <Loader2 className="w-8 h-8 animate-spin text-devo-500" />
                     </div>
@@ -1323,6 +1461,7 @@ export default function YouTubeChannelHub() {
                     height={56}
                     className="object-cover group-hover:scale-110 transition-transform duration-500"
                     unoptimized
+                    referrerPolicy="no-referrer"
                   />
                 ) : (
                   <Video className="w-5 h-5 xl:w-6 xl:h-6 text-slate-400" />
@@ -1362,6 +1501,7 @@ export default function YouTubeChannelHub() {
                     height={56}
                     className="object-cover"
                     unoptimized
+                    referrerPolicy="no-referrer"
                   />
                 ) : (
                   <div className="w-full h-full bg-slate-100 flex items-center justify-center">
@@ -1429,11 +1569,11 @@ export default function YouTubeChannelHub() {
           </div>
         </div>
 
-        <div className="pt-24 px-4 sm:px-10 pb-20 flex flex-col gap-8 max-w-7xl mx-auto w-full">
+        <div className="pt-20 sm:pt-24 px-4 sm:px-8 pb-16 flex flex-col gap-4 sm:gap-5 max-w-7xl mx-auto w-full">
           
           {/* Top Cinematic Player Area */}
-          <div className="flex flex-col gap-6 w-full">
-            <div ref={playerRef} className="scroll-mt-24 aspect-video bg-black rounded-[2rem] overflow-hidden shadow-2xl relative w-full">
+          <div className="flex flex-col gap-3 sm:gap-4 w-full">
+            <div ref={playerRef} className="scroll-mt-24 aspect-video bg-black rounded-2xl sm:rounded-[2rem] overflow-hidden shadow-2xl relative w-full">
               {activeVideoId ? (
                 <OptimizedVideoPlayer 
                   ref={playerInstanceRef}
@@ -1488,66 +1628,64 @@ export default function YouTubeChannelHub() {
             </div>
 
             {activeVideo && (
-              <div className="bg-white p-6 sm:p-10 rounded-[2.5rem] border border-slate-100 shadow-sm w-full">
-                <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-4">
-                  <div className="space-y-3 flex-1">
-                    <h2 className="text-xl sm:text-2xl font-outfit font-black text-devo-950 tracking-tight leading-tight">
+              <div className="bg-white px-4 py-3.5 sm:px-6 sm:py-4 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm w-full">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <h2 className="text-base sm:text-xl font-outfit font-black text-devo-950 tracking-tight leading-snug line-clamp-2">
                       {activeVideo.title}
                     </h2>
-                    <div className="flex items-center gap-4 text-slate-400 text-xs font-bold uppercase tracking-widest flex-wrap">
+                    <div className="flex items-center gap-3 text-slate-500 text-[11px] font-bold uppercase tracking-wider flex-wrap">
                       <span className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
                         {activeVideo.date}
                       </span>
-                      <span className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black ${isLive ? "bg-red-50 text-red-600" : "bg-green-50 text-green-600"}`}>
-                        <Radio className={`w-3.5 h-3.5 ${isLive ? "animate-pulse" : ""}`} />
+                      <span className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black ${isLive ? "bg-red-50 text-red-600 border border-red-100" : "bg-emerald-50 text-emerald-700 border border-emerald-100"}`}>
+                        <Radio className={`w-3 h-3 ${isLive ? "animate-pulse" : ""}`} />
                         {isLive ? "LIVE" : (activeTab === "favorites" ? "WATCH LATER" : activeTab.toUpperCase())}
                       </span>
                     </div>
                   </div>
-                  <div className="flex gap-2 shrink-0 w-full sm:w-auto justify-end">
+                  <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
                     <button 
                       onClick={() => openExternal(`https://www.youtube.com/watch?v=${activeVideoId}`)}
-                      className="flex items-center gap-2 px-4 py-2 bg-[#FF0000] text-white rounded-xl hover:bg-[#cc0000] transition-all shadow-md active:scale-95"
+                      className="flex items-center gap-2 px-3.5 py-2 bg-[#FF0000] text-white rounded-xl hover:bg-[#cc0000] transition-all shadow-sm active:scale-95"
                       title="Watch on YouTube"
                     >
                       <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
                       </svg>
-                      <span className="text-[10px] font-black uppercase tracking-widest hidden sm:inline">Watch on YouTube</span>
+                      <span className="text-[10px] font-black uppercase tracking-wider">Watch on YouTube</span>
                     </button>
                     <button 
                       onClick={(e) => activeVideoId && toggleFavorite(e, activeVideoId)}
-                      className={`p-3 rounded-xl transition-all group border ${activeVideoId && favorites.includes(activeVideoId) ? "bg-orange-50 border-orange-100 text-orange-600" : "bg-slate-50 border-slate-100 text-slate-400 hover:bg-slate-100"}`}
+                      className={`p-2.5 rounded-xl transition-all group border ${activeVideoId && favorites.includes(activeVideoId) ? "bg-orange-50 border-orange-200 text-orange-600" : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"}`}
                       title={activeVideoId && favorites.includes(activeVideoId) ? "Remove from Watch Later" : "Add to Watch Later"}
                     >
-                      <Clock className={`w-5 h-5 ${activeVideoId && favorites.includes(activeVideoId) ? "text-orange-600" : "group-hover:text-orange-500"}`} />
+                      <Clock className={`w-4 h-4 ${activeVideoId && favorites.includes(activeVideoId) ? "text-orange-600" : "group-hover:text-orange-500"}`} />
                     </button>
                     <button 
                       onClick={handleShare}
-                      className="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all active:scale-95 border border-slate-100"
+                      className="p-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all active:scale-95 border border-slate-200 text-slate-600"
                       title="Share this lecture"
                     >
-                      <Share2 className="w-5 h-5 text-slate-400" />
+                      <Share2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
-                <p className="text-slate-400 text-sm font-medium leading-relaxed border-t border-slate-50 pt-4">
-                  Distraction-free devotional viewing. All content is curated from
-                  approved spiritual channels. Your watch later list appears here automatically for quick access.
-                </p>
               </div>
             )}
           </div>
 
-          {/* Middle Toolbar Section (Tabs, Search, and Toggle) */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-[2.2rem] border border-slate-100 shadow-sm w-full">
+          {/* Compact Middle Toolbar Section (Tabs, Search, and Toggle) */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white px-3.5 py-3 sm:px-4 sm:py-3 rounded-2xl border border-slate-200/80 shadow-sm w-full">
             {/* Tabs */}
-            <div className="w-full lg:w-auto min-w-[280px]">
+            <div className="w-full xl:w-auto shrink-0">
               {!activePlaylistId ? (
-                <div className="flex bg-slate-50 rounded-2xl overflow-hidden font-black uppercase tracking-widest text-[9px] sm:text-[10px] border border-slate-100">
+                <div className="flex items-center bg-slate-100 p-1 rounded-xl font-black uppercase tracking-wider text-[10px] sm:text-[11px] border border-slate-200/70 overflow-x-auto no-scrollbar gap-1">
                   {tabs.map((tab) => {
                     const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    const isLiveTabBtn = tab.id === "live";
                     return (
                       <button
                         key={tab.id}
@@ -1555,23 +1693,27 @@ export default function YouTubeChannelHub() {
                           setActiveTab(tab.id);
                           setActivePlaylistId(null);
                         }}
-                        className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 transition-all ${
-                          activeTab === tab.id ? "bg-devo-950 text-white" : "text-slate-400 hover:bg-slate-100"
+                        className={`flex-1 xl:flex-none flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg whitespace-nowrap transition-all ${
+                          isActive
+                            ? isLiveTabBtn
+                              ? "bg-red-600 text-white shadow-sm"
+                              : "bg-devo-950 text-white shadow-sm"
+                            : "text-slate-700 hover:text-devo-950 hover:bg-white/80"
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5 sm:w-4 h-4" />
-                        {tab.label}
+                        <Icon className={`w-3.5 h-3.5 shrink-0 ${isLiveTabBtn && !isActive ? "text-red-500" : ""} ${isLiveTabBtn && isActive ? "animate-pulse" : ""}`} />
+                        <span>{tab.label}</span>
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <div className="flex items-center justify-between bg-devo-950 py-2.5 px-4 rounded-2xl shadow-md">
-                  <div className="flex items-center gap-3 overflow-hidden">
-                    <div className="p-1.5 bg-white/10 rounded-lg">
+                <div className="flex items-center justify-between bg-devo-950 py-2 px-3.5 rounded-xl shadow-sm">
+                  <div className="flex items-center gap-2.5 overflow-hidden">
+                    <div className="p-1 bg-white/10 rounded-lg">
                       <Layers className="w-3.5 h-3.5 text-white" />
                     </div>
-                    <h3 className="text-white font-outfit font-black text-xs truncate uppercase tracking-widest">
+                    <h3 className="text-white font-outfit font-black text-xs truncate uppercase tracking-wider">
                       {activePlaylistName}
                     </h3>
                   </div>
@@ -1584,7 +1726,7 @@ export default function YouTubeChannelHub() {
                       query.delete("v");
                       router.push(`${pathname}?${query.toString()}`, { scroll: false });
                     }}
-                    className="flex items-center gap-1.5 ml-4 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shrink-0"
+                    className="flex items-center gap-1 ml-3 px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all shrink-0"
                   >
                     <X className="w-3 h-3" /> Back
                   </button>
@@ -1592,72 +1734,75 @@ export default function YouTubeChannelHub() {
               )}
             </div>
             
-            {/* Search Input */}
-            <form 
-              onSubmit={(e) => {
-                e.preventDefault();
-                setActiveSearchQuery(searchQuery);
-              }}
-              className="relative flex-grow max-w-md w-full"
-            >
-              <div className="relative flex items-center">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search lectures in this channel..."
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    if (!e.target.value.trim()) {
-                      setActiveSearchQuery("");
-                    }
-                  }}
-                  className="w-full pl-10 pr-28 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:border-devo-500 font-bold text-[11px] sm:text-xs outline-none transition-all focus:bg-white focus:shadow-sm"
-                />
-                
-                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery("");
-                        setActiveSearchQuery("");
-                      }}
-                      className="p-1 rounded-full hover:bg-slate-200 text-slate-400 transition-colors"
-                      title="Clear search"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  
-                  <button
-                    type="submit"
-                    disabled={!searchQuery.trim()}
-                    className="px-3 py-1.5 bg-devo-600 hover:bg-devo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all active:scale-95 whitespace-nowrap shadow-sm"
-                  >
-                    Search
-                  </button>
-                </div>
-              </div>
-            </form>
-            
-            {/* Autoplay & Count Controls */}
-            <div className="flex items-center justify-between sm:justify-end gap-6 shrink-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 flex items-center gap-2">
-                <Play className="w-3 h-3" />
-                {loading ? "Loading…" : `${activePlaylistId ? "Playlist" : activeTab.toUpperCase()}: ${filteredVideos.length} Items`}
-              </p>
-              
-              <button 
-                onClick={toggleAutoplay}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all ${autoplay ? "bg-devo-50 text-devo-600 border border-devo-100" : "bg-slate-50 text-slate-400 border border-slate-100"}`}
-                title={autoplay ? "Autoplay is ON" : "Autoplay is OFF"}
+            {/* Search & Right Controls */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 xl:justify-end">
+              {/* Search Input */}
+              <form 
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setActiveSearchQuery(searchQuery);
+                }}
+                className="relative flex-1 sm:max-w-sm w-full"
               >
-                <span className="text-[9px] font-black uppercase tracking-widest">Autoplay</span>
-                <div className={`w-7 h-4 rounded-full relative transition-colors ${autoplay ? "bg-devo-500" : "bg-slate-300"}`}>
-                  <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-all ${autoplay ? "left-3.5" : "left-0.5"}`} />
+                <div className="relative flex items-center">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input
+                    type="text"
+                    placeholder="Search lectures in this channel..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      if (!e.target.value.trim()) {
+                        setActiveSearchQuery("");
+                      }
+                    }}
+                    className="w-full pl-9 pr-24 py-2 bg-white border border-slate-300 rounded-xl focus:border-devo-500 focus:ring-2 focus:ring-devo-500/15 font-semibold text-xs text-slate-800 placeholder:text-slate-500 outline-none transition-all"
+                  />
+                  
+                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setActiveSearchQuery("");
+                        }}
+                        className="p-1 rounded-full hover:bg-slate-200 text-slate-500 transition-colors"
+                        title="Clear search"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    
+                    <button
+                      type="submit"
+                      disabled={!searchQuery.trim()}
+                      className="px-2.5 py-1 bg-devo-950 hover:bg-black disabled:bg-slate-200 disabled:text-slate-500 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all active:scale-95 whitespace-nowrap"
+                    >
+                      Search
+                    </button>
+                  </div>
                 </div>
-              </button>
+              </form>
+              
+              {/* Autoplay & Count Controls */}
+              <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 bg-slate-100 border border-slate-200/80 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 whitespace-nowrap">
+                  <Play className="w-3 h-3 text-devo-600" />
+                  {loading ? "Loading…" : `${activePlaylistId ? "Playlist" : activeTab.toUpperCase()}: ${filteredVideos.length}`}
+                </span>
+                
+                <button 
+                  onClick={toggleAutoplay}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all whitespace-nowrap ${autoplay ? "bg-orange-50 text-orange-700 border-orange-200" : "bg-slate-100 text-slate-600 border-slate-200"}`}
+                  title={autoplay ? "Autoplay is ON" : "Autoplay is OFF"}
+                >
+                  <span className="text-[10px] font-black uppercase tracking-wider">Autoplay</span>
+                  <div className={`w-7 h-4 rounded-full relative transition-colors ${autoplay ? "bg-orange-500" : "bg-slate-400"}`}>
+                    <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-all ${autoplay ? "left-3.5" : "left-0.5"}`} />
+                  </div>
+                </button>
+              </div>
             </div>
           </div>
           
@@ -1687,21 +1832,29 @@ export default function YouTubeChannelHub() {
               <div className="space-y-8 w-full">
                 {/* Real-time Video Grid */}
                 {filteredVideos.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                  <div className={activeTab === "shorts"
+                    ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5"
+                    : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"
+                  }>
                     {filteredVideos.map((vid: VideoItem, i: number) => {
                       const isFav = favorites.includes(vid.id);
+                      const isShortCard = activeTab === "shorts";
                       return (
                         <div
                           key={`${vid.id}-${vid.type}-${i}`}
                           onClick={() => handleVideoSelect(vid)}
-                          className={`group flex flex-col bg-white rounded-[2rem] overflow-hidden border-2 transition-all duration-300 cursor-pointer shadow-sm text-left hover:-translate-y-1 hover:shadow-xl ${
+                          className={`group flex flex-col bg-white overflow-hidden border-2 transition-all duration-300 cursor-pointer shadow-sm text-left hover:-translate-y-1 hover:shadow-xl ${
+                            isShortCard ? "rounded-2xl" : "rounded-[2rem]"
+                          } ${
                             activeVideoId === vid.id
                               ? "border-devo-500 ring-2 ring-devo-100"
                               : "border-slate-100 hover:border-slate-300"
                           }`}
                         >
                           {/* Card Thumbnail Area */}
-                          <div className="relative aspect-video w-full overflow-hidden bg-slate-50 shrink-0">
+                          <div className={`relative w-full overflow-hidden bg-slate-900 shrink-0 ${
+                            isShortCard ? "aspect-[9/16]" : "aspect-video bg-slate-50"
+                          }`}>
                             {typeof vid.thumbnail === 'string' && vid.thumbnail ? (
                               <Image 
                                 src={vid.thumbnail} 
@@ -1742,6 +1895,12 @@ export default function YouTubeChannelHub() {
                                   LIVE
                                 </span>
                               )}
+                              {vid.type === "short" && (
+                                <span className="bg-amber-500 text-white px-2 py-0.5 rounded-md text-[8px] font-black tracking-widest flex items-center gap-1 shadow-sm">
+                                  <Film className="w-2.5 h-2.5" />
+                                  SHORT
+                                </span>
+                              )}
                               {vid.type === "playlist" && (
                                 <span className="bg-devo-950 text-white px-2 py-0.5 rounded-md text-[8px] font-black tracking-widest flex items-center gap-1 shadow-sm">
                                   <Layers className="w-2.5 h-2.5" />
@@ -1768,9 +1927,11 @@ export default function YouTubeChannelHub() {
                           </div>
 
                           {/* Card Text Content Area */}
-                          <div className="p-5 flex-grow flex flex-col justify-between">
-                            <div className="space-y-2">
-                              <h3 className="font-outfit font-black text-[13px] sm:text-[14px] leading-tight text-slate-800 line-clamp-2 group-hover:text-devo-700 transition-colors">
+                          <div className={isShortCard ? "p-3 flex-grow flex flex-col justify-between" : "p-5 flex-grow flex flex-col justify-between"}>
+                            <div className="space-y-1.5">
+                              <h3 className={`font-outfit font-black leading-snug text-slate-800 line-clamp-2 group-hover:text-devo-700 transition-colors ${
+                                isShortCard ? "text-xs" : "text-[13px] sm:text-[14px]"
+                              }`}>
                                 {vid.title}
                               </h3>
                               {vid.playlistCount !== undefined && vid.playlistCount > 0 && (
@@ -1780,8 +1941,10 @@ export default function YouTubeChannelHub() {
                               )}
                             </div>
                             
-                            <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-                              <span className="truncate max-w-[120px]">{vid.channelTitle || activeChannel?.name}</span>
+                            <div className={`border-t border-slate-50 flex items-center justify-between text-[9px] font-bold text-slate-400 uppercase tracking-widest ${
+                              isShortCard ? "mt-2.5 pt-2" : "mt-4 pt-3"
+                            }`}>
+                              <span className="truncate max-w-[100px]">{vid.channelTitle || activeChannel?.name}</span>
                               <span className="shrink-0">{vid.date}</span>
                             </div>
                           </div>
@@ -1791,14 +1954,50 @@ export default function YouTubeChannelHub() {
                   </div>
                 ) : (
                   /* Empty State */
-                  <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-dashed border-slate-100">
-                    <Video className="w-12 h-12 text-slate-200 mx-auto mb-3" />
-                    <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">
-                      {activeTab === "favorites" ? "Your watch later library is currently empty" : "No uploads discovered in this category"}
-                    </p>
-                    <p className="text-slate-400 font-bold text-[10px] uppercase tracking-wider mt-2 max-w-xs mx-auto leading-normal">
-                      {activeTab === "favorites" ? "Save videos using the watch later button on thumbnails or inside the player." : "Check back later or explore another tab!"}
-                    </p>
+                  <div className="text-center py-14 bg-white rounded-3xl border-2 border-dashed border-slate-200">
+                    {activeTab === "live" ? (
+                      <>
+                        <Radio className="w-10 h-10 text-red-300 mx-auto mb-3" />
+                        <p className="text-slate-700 font-black text-xs uppercase tracking-widest">
+                          No live stream going on right now
+                        </p>
+                        <p className="text-slate-500 font-semibold text-xs mt-1.5 max-w-sm mx-auto leading-normal">
+                          All active YouTube live streams from this channel will appear here automatically when live.
+                        </p>
+                      </>
+                    ) : activeTab === "shorts" ? (
+                      <>
+                        <Film className="w-10 h-10 text-amber-300 mx-auto mb-3" />
+                        <p className="text-slate-700 font-black text-xs uppercase tracking-widest">
+                          No Shorts found for this channel
+                        </p>
+                        <p className="text-slate-500 font-semibold text-xs mt-1.5 max-w-sm mx-auto leading-normal">
+                          Short videos from this channel will appear here sorted by latest upload time.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <Video className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                        <p className="text-slate-600 font-bold text-xs uppercase tracking-widest">
+                          {activeTab === "favorites"
+                            ? (isLoggedIn ? "Your watch later library is currently empty" : "Sign in to view your Watch Later list")
+                            : "No uploads discovered in this category"}
+                        </p>
+                        <p className="text-slate-500 font-semibold text-xs mt-1.5 max-w-xs mx-auto leading-normal">
+                          {activeTab === "favorites"
+                            ? (isLoggedIn ? "Save videos using the watch later button on thumbnails or inside the player." : "Log in to save lectures and access them anytime.")
+                            : "Check back later or explore another tab!"}
+                        </p>
+                        {activeTab === "favorites" && !isLoggedIn && (
+                          <button
+                            onClick={() => router.push("/login")}
+                            className="mt-4 px-5 py-2 bg-devo-600 hover:bg-devo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-sm"
+                          >
+                            Go to Login
+                          </button>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
 

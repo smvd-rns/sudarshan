@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import webpush from "web-push";
 import admin from "@/lib/firebase-admin";
 import { isFcmTokenInvalid } from "@/lib/notifications";

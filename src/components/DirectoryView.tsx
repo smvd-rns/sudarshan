@@ -74,8 +74,22 @@ export default function DirectoryView({ session }: { session: any }) {
   };
 
   const fetchDevotees = async () => {
+    let hasCached = false;
     try {
-      setLoading(true);
+      const cached = localStorage.getItem("directory_cache_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed?.data) && parsed.data.length > 0) {
+          setDevotees(parsed.data);
+          setLoading(false);
+          hasCached = true;
+          if (Date.now() - (parsed.ts || 0) < 10 * 60 * 1000) return;
+        }
+      }
+    } catch {}
+
+    try {
+      if (!hasCached) setLoading(true);
       const headers: Record<string, string> = {};
       if (session) {
         headers["Authorization"] = `Bearer ${session.access_token}`;
@@ -83,9 +97,13 @@ export default function DirectoryView({ session }: { session: any }) {
       const res = await fetch("/api/directory", { headers });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
-      setDevotees(data.data || []);
+      const list = data.data || [];
+      setDevotees(list);
+      try {
+        localStorage.setItem("directory_cache_v1", JSON.stringify({ data: list, ts: Date.now() }));
+      } catch {}
     } catch (err: any) {
-      setError(err.message);
+      if (!hasCached) setError(err.message);
     } finally {
       setLoading(false);
     }

@@ -11,6 +11,7 @@ interface KmsAccessCache {
 }
 
 let memoryCache: KmsAccessCache | null = null;
+const inflightKmsAccess = new Map<string, Promise<boolean | null>>();
 
 function readCache(userId?: string): boolean | null {
   if (typeof window === "undefined" || !userId) return null;
@@ -79,41 +80,40 @@ export function useKmsAccess(session: any) {
     if (cached !== null) {
       setHasKmsAccess(cached);
       setKmsAccessLoading(false);
-    } else {
-      setKmsAccessLoading(true);
-    }
-
-    if (lastFetchedUserId.current === userId && cached !== null) {
       return;
     }
 
+    setKmsAccessLoading(true);
+
     const fetchAccess = async () => {
-      lastFetchedUserId.current = userId;
-      try {
-        const res = await fetch("/api/kms-access", {
-          cache: "no-store",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-        });
-        if (!res.ok) {
-          if (mounted) {
-            setHasKmsAccess(false);
-            setKmsAccessLoading(false);
+      let promise = inflightKmsAccess.get(userId);
+      if (!promise) {
+        promise = (async () => {
+          try {
+            const res = await fetch("/api/kms-access", {
+              cache: "no-store",
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+              },
+            });
+            if (!res.ok) return false;
+            const data = await res.json();
+            const allowed = !!data?.hasAccess;
+            writeCache(userId, allowed);
+            return allowed;
+          } catch {
+            return null;
+          } finally {
+            inflightKmsAccess.delete(userId);
           }
-          return;
-        }
-        const data = await res.json();
-        const allowed = !!data?.hasAccess;
-        writeCache(userId, allowed);
-        if (mounted) {
-          setHasKmsAccess(allowed);
-          setKmsAccessLoading(false);
-        }
-      } catch {
-        if (mounted) {
-          setKmsAccessLoading(false);
-        }
+        })();
+        inflightKmsAccess.set(userId, promise);
+      }
+
+      const allowed = await promise;
+      if (mounted) {
+        if (allowed !== null) setHasKmsAccess(allowed);
+        setKmsAccessLoading(false);
       }
     };
 

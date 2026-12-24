@@ -687,101 +687,102 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
 
   return (
     <>
-      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 max-w-none relative">
+      <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700 max-w-none relative">
         
-      {/* Header Bar */}
-      <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-indigo-950 p-6 sm:p-10 rounded-[2.5rem] sm:rounded-[4rem] text-white shadow-2xl relative overflow-hidden group">
-         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-white/5 rounded-full -mr-[250px] -mt-[250px] blur-[120px] group-hover:scale-110 transition-transform duration-1000"></div>
-         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-10">
-            <div>
-               <div className="flex items-center gap-4 mb-4">
-                  <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center backdrop-blur-md border border-white/20"><Activity className="w-6 h-6 text-indigo-400" /></div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.4em] text-indigo-400 opacity-60">Master Database</span>
+      {/* Compact Header Bar */}
+      <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-900 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl text-white shadow-lg relative overflow-hidden">
+         <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div className="flex items-center gap-3">
+               <div className="w-9 h-9 bg-white/10 rounded-xl flex items-center justify-center border border-white/15 shrink-0">
+                  <Activity className="w-4 h-4 text-indigo-300" />
                </div>
-               <h2 className="text-3xl sm:text-6xl font-black tracking-tighter font-outfit">BCDB Portal</h2>
-               <p className="text-indigo-200 font-bold text-base sm:text-lg opacity-80 mt-2">Manage the NVCC Ashram Connect directory with high-precision synchronization.</p>
+               <div>
+                  <div className="flex items-center gap-2">
+                     <h2 className="text-lg sm:text-xl font-black tracking-tight font-outfit leading-none">BCDB Portal</h2>
+                     <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 border border-indigo-400/20">Master DB</span>
+                  </div>
+                  <p className="text-indigo-200/80 font-medium text-[11px] mt-0.5">NVCC Ashram Connect directory &amp; synchronization</p>
+               </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
-               <div className="flex-1 md:flex-none bg-white/10 px-6 sm:px-8 py-4 sm:py-5 rounded-2xl sm:rounded-3xl backdrop-blur-md border border-white/10 text-center">
-                  <div className="text-2xl sm:text-3xl font-black leading-none mb-1">{data.length}</div>
-                  <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest opacity-40">Records</div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+               <div className="flex-1 sm:flex-none bg-white/10 px-3.5 py-1.5 rounded-xl border border-white/10 text-center min-w-[78px]">
+                  <div className="text-base sm:text-lg font-black leading-tight">{data.length}</div>
+                  <div className="text-[8px] font-black uppercase tracking-widest text-indigo-200/70">Records</div>
                </div>
-               <div className="flex-1 md:flex-none bg-indigo-600 px-6 sm:px-8 py-4 sm:py-5 rounded-2xl sm:rounded-3xl backdrop-blur-md border border-indigo-400 text-center shadow-2xl shadow-indigo-500/20">
-                  <div className="text-2xl sm:text-3xl font-black leading-none mb-1">{[...new Set(data.map(d => d.center))].length}</div>
-                  <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest opacity-60">Centers</div>
+               <div className="flex-1 sm:flex-none bg-indigo-600 px-3.5 py-1.5 rounded-xl border border-indigo-400/50 text-center min-w-[78px] shadow-md shadow-indigo-500/20">
+                  <div className="text-base sm:text-lg font-black leading-tight">{[...new Set(data.map(d => d.center))].length}</div>
+                  <div className="text-[8px] font-black uppercase tracking-widest text-indigo-100/80">Centers</div>
                </div>
             </div>
          </div>
       </div>
 
-      {/* Control Strip */}
-      <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
-         <form onSubmit={handleSearch} className="relative flex-1 group w-full">
-            <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-300 transition-colors group-focus-within:text-indigo-600" />
-            <input type="text" placeholder="Search by name, email, center or contact..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-16 pr-8 py-5 bg-white/50 backdrop-blur-xl border-2 border-white rounded-[2rem] focus:ring-[12px] focus:ring-indigo-100/50 focus:border-indigo-500 outline-none font-bold text-slate-700 transition-all shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] placeholder:text-slate-300" />
+      {/* Compact Control Strip */}
+      <div className="flex flex-col xl:flex-row gap-2.5 items-stretch xl:items-center justify-between">
+         <form onSubmit={handleSearch} className="relative flex-1 min-w-[220px] xl:max-w-xs group">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+            <input type="text" placeholder="Search name, email, center..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none font-semibold text-xs text-slate-700 transition-all shadow-sm placeholder:text-slate-400" />
          </form>
 
-         <div className="flex flex-wrap gap-2.5 sm:gap-3 w-full lg:w-auto lg:justify-end">
-            <label className="flex-1 lg:flex-none">
+         <div className="flex flex-wrap gap-1.5 items-center xl:justify-end">
+            <label>
               <input type="file" accept=".xlsx, .xls" className="hidden" onChange={handleImport} disabled={importing} />
-              <div className="flex items-center justify-center gap-3 bg-white border-2 border-slate-100 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest text-slate-600 hover:border-indigo-500 hover:text-indigo-600 transition-all cursor-pointer shadow-sm">
-                {importing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
-                <span className="hidden sm:inline">Import Excel</span><span className="sm:hidden">Import</span>
+              <div className="flex items-center justify-center gap-1.5 bg-white border border-slate-200 px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider text-slate-600 hover:border-indigo-500 hover:text-indigo-600 transition-all cursor-pointer shadow-sm whitespace-nowrap">
+                {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>Import</span>
               </div>
             </label>
-            <button onClick={handleExport} className="flex-1 lg:flex-none flex items-center justify-center gap-3 bg-slate-900 text-white px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-slate-800 transition-all shadow-xl shadow-slate-200">
-               <Download className="w-5 h-5 text-indigo-400" />
-               <span className="hidden sm:inline">Export Master</span><span className="sm:hidden">Export</span>
+            <button onClick={handleExport} className="flex items-center justify-center gap-1.5 bg-slate-900 text-white px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-sm whitespace-nowrap">
+               <Download className="w-3.5 h-3.5 text-indigo-400" />
+               <span>Export</span>
             </button>
             <button 
               onClick={() => setViewSubmissions(!viewSubmissions)} 
-              className={`flex-1 lg:flex-none flex items-center justify-center gap-3 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all relative shadow-sm ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider transition-all relative shadow-sm whitespace-nowrap ${
                 viewSubmissions 
-                  ? 'bg-orange-500 text-white shadow-orange-200 shadow-lg' 
-                  : 'bg-white border-2 border-slate-100 text-slate-600 hover:border-orange-500 hover:text-orange-600'
+                  ? 'bg-orange-500 text-white' 
+                  : 'bg-white border border-slate-200 text-slate-600 hover:border-orange-500 hover:text-orange-600'
               }`}
             >
-               <Inbox className="w-5 h-5" />
-               <span className="hidden sm:inline">{viewSubmissions ? "Exit Submissions" : "Review Submissions"}</span>
-               <span className="sm:hidden">{viewSubmissions ? "Exit" : "Submissions"}</span>
+               <Inbox className="w-3.5 h-3.5" />
+               <span>{viewSubmissions ? "Exit Sub." : "Submissions"}</span>
                {pendingCount > 0 && (
-                 <span className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-md animate-bounce">
+                 <span className="ml-0.5 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">
                    {pendingCount}
                  </span>
                )}
             </button>
              <button 
                onClick={handleCopyRegistrationLink} 
-               className={`flex-1 lg:flex-none flex items-center justify-center gap-3 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all relative shadow-sm hover:scale-105 active:scale-95 ${
+               className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider transition-all shadow-sm whitespace-nowrap ${
                  copiedLink 
-                   ? 'bg-teal-500 text-white shadow-teal-200 animate-pulse border-2 border-teal-600' 
-                   : 'bg-indigo-50 border-2 border-indigo-100 text-indigo-600 hover:border-indigo-500 hover:bg-indigo-500 hover:text-white shadow-indigo-50 shadow-md'
+                   ? 'bg-teal-500 text-white border border-teal-600' 
+                   : 'bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white'
                }`}
              >
-                {copiedLink ? <Check className="w-5 h-5" /> : <Link className="w-5 h-5" />}
-                <span className="hidden sm:inline">{copiedLink ? "Link Copied!" : "Copy Reg. Link"}</span>
-                <span className="sm:hidden">{copiedLink ? "Copied!" : "Link"}</span>
+                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link className="w-3.5 h-3.5" />}
+                <span>{copiedLink ? "Copied!" : "Reg. Link"}</span>
              </button>
-             <button onClick={() => { setSelectedRecord({}); setIsEditing(true); }} className="flex-1 lg:flex-none flex items-center justify-center gap-3 bg-indigo-600 text-white px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl shadow-indigo-200">
-               <Plus className="w-5 h-5" />
-               Add New
+             <button onClick={() => { setSelectedRecord({}); setIsEditing(true); }} className="flex items-center justify-center gap-1.5 bg-indigo-600 text-white px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider hover:bg-indigo-700 transition-all shadow-sm whitespace-nowrap">
+               <Plus className="w-3.5 h-3.5" />
+               <span>Add New</span>
             </button>
             <button 
               onClick={syncToProfiles} 
               disabled={syncing}
-              className="flex-1 lg:flex-none flex items-center justify-center gap-3 bg-emerald-600 text-white px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-200"
+              className="flex items-center justify-center gap-1.5 bg-emerald-600 text-white px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider hover:bg-emerald-700 transition-all shadow-sm whitespace-nowrap"
             >
-               {syncing ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCcw className="w-5 h-5" />}
-               <span className="hidden sm:inline">Sync to Profiles</span><span className="sm:hidden">Sync PF</span>
+               {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCcw className="w-3.5 h-3.5" />}
+               <span>Sync Profiles</span>
             </button>
             <button 
               onClick={() => setShowDeleted(!showDeleted)} 
-              className={`flex-1 lg:flex-none flex items-center justify-center gap-3 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all ${
-                showDeleted ? 'bg-rose-100 text-rose-600 border-2 border-rose-200' : 'bg-slate-100 text-slate-500 border-2 border-transparent'
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider transition-all whitespace-nowrap ${
+                showDeleted ? 'bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
               }`}
             >
-               {showDeleted ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-               <span className="hidden sm:inline">{showDeleted ? "Hide Deleted" : "Show Deleted"}</span><span className="sm:hidden">{showDeleted ? "Hide" : "Archived"}</span>
+               {showDeleted ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+               <span>{showDeleted ? "Hide Deleted" : "Deleted"}</span>
             </button>
          </div>
       </div>
@@ -805,8 +806,8 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
       {/* Main Table View */}
       {/* Submissions Queue or Main Table View */}
       {viewSubmissions ? (
-         <div className="bg-gradient-to-br from-orange-50 via-white to-amber-50 rounded-[3rem] border-2 border-orange-100 shadow-2xl shadow-orange-950/5 overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="p-6 sm:p-10 border-b border-orange-100 flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-white/50 backdrop-blur-md">
+         <div className="bg-gradient-to-br from-orange-50 via-white to-amber-50 rounded-2xl border-2 border-orange-100 shadow-2xl shadow-orange-950/5 overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="p-4 sm:p-5 border-b border-orange-100 flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-white/50 backdrop-blur-md">
                <div>
                   <h3 className="text-2xl font-black text-orange-900 tracking-tight uppercase flex items-center gap-3">
                      <Inbox className="w-7 h-7 text-orange-500" /> 
@@ -823,11 +824,11 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                <table className="w-full text-left border-collapse">
                   <thead>
                      <tr className="bg-slate-900 text-slate-300">
-                        <th className="px-8 py-6 text-[11px] font-black uppercase tracking-widest">Applicant Identity</th>
-                        <th className="px-8 py-6 text-[11px] font-black uppercase tracking-widest">Direct Contact</th>
-                        <th className="px-8 py-6 text-[11px] font-black uppercase tracking-widest">Verification File</th>
-                        <th className="px-8 py-6 text-[11px] font-black uppercase tracking-widest">Recorded On</th>
-                        <th className="px-8 py-6 text-[11px] font-black uppercase tracking-widest text-center">Review Controls</th>
+                        <th className="px-4 py-3 text-[11px] font-black uppercase tracking-widest">Applicant Identity</th>
+                        <th className="px-4 py-3 text-[11px] font-black uppercase tracking-widest">Direct Contact</th>
+                        <th className="px-4 py-3 text-[11px] font-black uppercase tracking-widest">Verification File</th>
+                        <th className="px-4 py-3 text-[11px] font-black uppercase tracking-widest">Recorded On</th>
+                        <th className="px-4 py-3 text-[11px] font-black uppercase tracking-widest text-center">Review Controls</th>
                      </tr>
                   </thead>
                   <tbody className="divide-y divide-orange-50 bg-white/40 backdrop-blur-sm">
@@ -849,7 +850,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                      ) : (
                         submissions.map((sub) => (
                            <tr key={sub.id} className="hover:bg-white transition-colors group">
-                              <td className="px-8 py-6">
+                              <td className="px-4 py-3">
                                  <div className="flex items-center gap-4">
                                     <div className="w-14 h-14 bg-gradient-to-br from-orange-100 to-amber-200 rounded-[1.2rem] flex items-center justify-center font-black text-orange-700 relative overflow-hidden border border-orange-200 group-hover:scale-105 transition-transform shadow-inner">
                                        {sub.photo_url ? (
@@ -865,11 +866,11 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                                     </div>
                                  </div>
                               </td>
-                              <td className="px-8 py-6 font-bold text-[13px]">
+                              <td className="px-4 py-3 font-bold text-[13px]">
                                  <div className="text-slate-700 flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-slate-300" /> {sub.email_id}</div>
                                  <div className="text-emerald-600 font-black text-xs mt-1.5 flex items-center gap-1.5 tracking-wider"><Phone className="w-3.5 h-3.5 text-emerald-400" /> {sub.contact_no}</div>
                               </td>
-                              <td className="px-8 py-6">
+                              <td className="px-4 py-3">
                                  <div className="flex flex-wrap gap-2">
                                     {sub.adhar_card_copy_url ? (
                                        <span className="bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-lg uppercase text-[9px] font-black tracking-widest">Aadhar Submitted</span>
@@ -883,13 +884,13 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                                     )}
                                  </div>
                               </td>
-                              <td className="px-8 py-6 text-slate-500 text-xs font-bold">
+                              <td className="px-4 py-3 text-slate-500 text-xs font-bold">
                                  <div className="flex items-center gap-1.5">
                                     <Calendar className="w-3.5 h-3.5 text-slate-300" />
                                     {new Date(sub.submitted_at).toLocaleDateString('en-US', { day:'numeric', month:'short', year:'numeric' })}
                                  </div>
                               </td>
-                              <td className="px-8 py-6 text-center">
+                              <td className="px-4 py-3 text-center">
                                  <button 
                                     onClick={() => { setSelectedSubmission(sub); setIsReviewingSubmission(true); }}
                                     className="bg-orange-500 hover:bg-orange-600 text-white font-black text-[10px] uppercase tracking-[0.18em] px-6 py-3 rounded-2xl transition-all shadow-lg shadow-orange-200 hover:scale-105 active:scale-95"
@@ -905,79 +906,79 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
             </div>
          </div>
       ) : (
-         <div className="bg-white/90 backdrop-blur-2xl rounded-[3rem] border border-white shadow-[0_40px_80px_-24px_rgba(0,0,0,0.08)] overflow-hidden">
+         <div className="bg-white/90 backdrop-blur-2xl rounded-2xl border border-white shadow-[0_40px_80px_-24px_rgba(0,0,0,0.08)] overflow-hidden">
          <div 
             ref={tableContainerRef}
             onScroll={() => syncScroll(tableContainerRef, topScrollRef)}
             className="overflow-x-auto scrollbar-thin scrollbar-thumb-indigo-100 scrollbar-track-transparent [webkit-overflow-scrolling:touch]"
          >
-            <table className="w-full text-left border-collapse min-w-[1500px] lg:min-w-[4000px]">
+            <table className="w-full text-left border-collapse min-w-[1500px] lg:min-w-[2800px]">
                <thead>
                   <tr className="bg-slate-900 text-white">
-                     <th onClick={() => requestSort('initiated_name')} className="md:sticky left-0 z-20 bg-slate-900 px-4 md:px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[160px] md:min-w-[350px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('initiated_name')} className="md:sticky left-0 z-20 bg-slate-900 px-4 md:px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[160px] md:min-w-[230px] cursor-pointer hover:bg-slate-800 transition-colors">
                         <div className="flex items-center gap-2">
                            Devotee Portfolio
                            {sortConfig?.key === 'initiated_name' && (sortConfig.direction === 'asc' ? <ChevronRight className="w-3 h-3 rotate-90" /> : <ChevronLeft className="w-3 h-3 rotate-90" />)}
                         </div>
                      </th>
-                     <th onClick={() => requestSort('colour')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[120px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('colour')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[120px] cursor-pointer hover:bg-slate-800 transition-colors">
                         <div className="flex items-center gap-2">
                            Color
                            {sortConfig?.key === 'colour' && (sortConfig.direction === 'asc' ? <ChevronRight className="w-3 h-3 rotate-90" /> : <ChevronLeft className="w-3 h-3 rotate-90" />)}
                         </div>
                      </th>
-                     <th onClick={() => requestSort('initiation')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('initiation')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">
                         <div className="flex items-center gap-2">
                            Initiation
                            {sortConfig?.key === 'initiation' && (sortConfig.direction === 'asc' ? <ChevronRight className="w-3 h-3 rotate-90" /> : <ChevronLeft className="w-3 h-3 rotate-90" />)}
                         </div>
                      </th>
-                     <th onClick={() => requestSort('center')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[180px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('center')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[180px] cursor-pointer hover:bg-slate-800 transition-colors">
                         <div className="flex items-center gap-2">
                            Center
                            {sortConfig?.key === 'center' && (sortConfig.direction === 'asc' ? <ChevronRight className="w-3 h-3 rotate-90" /> : <ChevronLeft className="w-3 h-3 rotate-90" />)}
                         </div>
                      </th>
-                     <th onClick={() => requestSort('counsellor')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('counsellor')} className="bg-slate-900 text-white px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">
                         <div className="flex items-center gap-2">
                            Counsellor
                            {sortConfig?.key === 'counsellor' && (sortConfig.direction === 'asc' ? <ChevronRight className="w-3 h-3 rotate-90" /> : <ChevronLeft className="w-3 h-3 rotate-90" />)}
                         </div>
                      </th>
-                     <th onClick={() => requestSort('whatsapp_no')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('whatsapp_no')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">
                         WhatsApp
-                        {sortConfig?.key === 'whatsapp_no' && (sortConfig.direction === 'asc' ? " Ã¢â€ â€˜" : " Ã¢â€ â€œ")}
+                        {sortConfig?.key === 'whatsapp_no' && (sortConfig.direction === 'asc' ? " ↑" : " ↓")}
                      </th>
-                     <th onClick={() => requestSort('contact_no')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[180px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('contact_no')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[180px] cursor-pointer hover:bg-slate-800 transition-colors">
                         Phone
-                        {sortConfig?.key === 'contact_no' && (sortConfig.direction === 'asc' ? " Ã¢â€ â€˜" : " Ã¢â€ â€œ")}
+                        {sortConfig?.key === 'contact_no' && (sortConfig.direction === 'asc' ? " ↑" : " ↓")}
                      </th>
-                     <th onClick={() => requestSort('email_id')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('email_id')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">
                         Email ID
-                        {sortConfig?.key === 'email_id' && (sortConfig.direction === 'asc' ? " Ã¢â€ â€˜" : " Ã¢â€ â€œ")}
+                        {sortConfig?.key === 'email_id' && (sortConfig.direction === 'asc' ? " ↑" : " ↓")}
                      </th>
-                     <th onClick={() => requestSort('blood_group')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">
+                     <th onClick={() => requestSort('blood_group')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">
                         Blood
-                        {sortConfig?.key === 'blood_group' && (sortConfig.direction === 'asc' ? " Ã¢â€ â€˜" : " Ã¢â€ â€œ")}
+                        {sortConfig?.key === 'blood_group' && (sortConfig.direction === 'asc' ? " ↑" : " ↓")}
                      </th>
-                     <th onClick={() => requestSort('dob_adhar')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">DOB (Adhar)</th>
-                     <th onClick={() => requestSort('dob_actual')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">DOB (Actual)</th>
-                     <th onClick={() => requestSort('pan_card')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">Pan Card No</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Primary Services</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Secondary Services</th>
-                     <th onClick={() => requestSort('spiritual_master')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px] cursor-pointer hover:bg-slate-800 transition-colors">Spiritual Master</th>
-                     <th onClick={() => requestSort('year_joining')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[120px] cursor-pointer hover:bg-slate-800 transition-colors">Year joined</th>
-                     <th onClick={() => requestSort('aadhar_number')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">Aadhar No</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Relative 1</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Relative 2</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Relative 3</th>
-                     <th onClick={() => requestSort('prasadam')} className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">Prasadam</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Address (Adhar)</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Home Address</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[200px]">Adhar Copy</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[200px]">Pan Copy</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[250px]">Custom Counsellor</th>
-                     <th className="px-8 py-6 text-xs font-black uppercase tracking-[0.2em] min-w-[150px]">Manage</th>
+                     <th onClick={() => requestSort('dob_adhar')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">DOB (Adhar)</th>
+                     <th onClick={() => requestSort('dob_actual')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">DOB (Actual)</th>
+                     <th onClick={() => requestSort('pan_card')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">Pan Card No</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Primary Services</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Secondary Services</th>
+                     <th onClick={() => requestSort('spiritual_master')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px] cursor-pointer hover:bg-slate-800 transition-colors">Spiritual Master</th>
+                     <th onClick={() => requestSort('year_joining')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[120px] cursor-pointer hover:bg-slate-800 transition-colors">Year joined</th>
+                     <th onClick={() => requestSort('aadhar_number')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[200px] cursor-pointer hover:bg-slate-800 transition-colors">Aadhar No</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Relative 1</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Relative 2</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Relative 3</th>
+                     <th onClick={() => requestSort('prasadam')} className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[150px] cursor-pointer hover:bg-slate-800 transition-colors">Prasadam</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Address (Adhar)</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Home Address</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[200px]">Adhar Copy</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[200px]">Pan Copy</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[250px]">Custom Counsellor</th>
+                     <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white min-w-[150px]">Manage</th>
                   </tr>
                </thead>
                <tbody className="divide-y divide-slate-100">
@@ -994,10 +995,10 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
 
                          <td 
                             onClick={() => { setSelectedRecord(r); setIsEditing(true); }}
-                            className={`md:sticky left-0 z-10 backdrop-blur-sm shadow-[4px_0_15px_-4px_rgba(0,0,0,0.05)] px-4 md:px-8 py-5 transition-colors cursor-pointer hover:bg-slate-50/50 ${getRowColor(r.colour).split(' ')[0]}`}
+                            className={`md:sticky left-0 z-10 backdrop-blur-sm shadow-[4px_0_15px_-4px_rgba(0,0,0,0.05)] px-4 md:px-3 py-1.5 transition-colors cursor-pointer hover:bg-slate-50/50 ${getRowColor(r.colour).split(' ')[0]}`}
                          >
                             <div className="flex items-center gap-3 md:gap-4">
-                               <div className={`w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl flex items-center justify-center font-black text-lg md:text-2xl shadow-inner group-hover:rotate-3 transition-all relative overflow-hidden flex-shrink-0 ${
+                               <div className={`w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center font-black text-sm md:text-base shadow-inner transition-all relative overflow-hidden flex-shrink-0 ${
                                  r.colour?.toLowerCase() === 'blue' ? 'bg-blue-200 text-blue-900' : 
                                  r.colour?.toLowerCase() === 'yellow' ? 'bg-yellow-300 text-yellow-900 font-black' :
                                  r.colour?.toLowerCase() === 'saffron' ? 'bg-orange-300 text-orange-900 font-black' :
@@ -1007,6 +1008,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                                    <img 
                                      src={getGoogleThumbnail(r.photo_url) || ""} 
                                      alt="Devotee" 
+                                     referrerPolicy="no-referrer"
                                      className="absolute inset-0 w-full h-full object-cover z-20"
                                      onError={(e: any) => { e.target.style.display = 'none'; }}
                                    />
@@ -1015,94 +1017,94 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent z-10"></div>
                               </div>
                               <div className="min-w-0 flex-1">
-                                 <div className="font-black text-slate-800 text-sm md:text-[17px] leading-tight tracking-tight whitespace-nowrap overflow-hidden text-overflow-ellipsis">
+                                 <div className="font-black text-slate-800 text-xs md:text-sm leading-tight tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
                                    {r.initiated_name || "Uninitiated"}
                                  </div>
-                                 <div className="hidden md:block text-slate-400 font-bold text-xs uppercase tracking-[0.15em] mt-0.5 whitespace-nowrap overflow-hidden text-overflow-ellipsis">
+                                 <div className="hidden md:block text-slate-400 font-bold text-[10px] uppercase tracking-wider mt-0.5 whitespace-nowrap overflow-hidden text-ellipsis">
                                    {r.legal_name}
                                  </div>
                               </div>
                            </div>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-3 py-1.5">
                            <div className="flex items-center gap-2">
                               <div className={`w-3 h-3 rounded-full ${r.colour === 'Blue' ? 'bg-blue-500' : 'bg-slate-300'}`}></div>
-                              <span className="text-xs font-bold text-slate-500 uppercase">{r.colour || "-"}</span>
+                              <span className="text-xs font-bold text-slate-500 uppercase">{r.colour || "—" }</span>
                            </div>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-3 py-1.5">
                            <div className={`inline-flex px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-widest border ${
                              r.initiation === '1st' || r.initiation === '2nd' 
                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100' 
                                : 'bg-slate-50 text-slate-400 border-slate-100'
                            }`}>
-                              {r.initiation || "-"}
+                              {r.initiation || "—" }
                            </div>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-3 py-1.5">
                            <div className="flex items-center gap-2 text-slate-600 font-bold text-sm uppercase tracking-tight">
                               <MapPin className="w-3.5 h-3.5 text-indigo-400" />
-                              {r.center || "-"}
+                              {r.center || "—" }
                            </div>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-3 py-1.5">
                            <div className="flex items-center gap-2 text-slate-600 font-bold text-sm">
                               <UserCheck className="w-3.5 h-3.5 text-indigo-400" />
-                              {r.counsellor || "-"}
+                              {r.counsellor || "—" }
                            </div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-emerald-600 font-black text-sm tabular-nums">{r.whatsapp_no || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-emerald-600 font-black text-sm tabular-nums">{r.whatsapp_no || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-500 font-bold text-sm tabular-nums whitespace-nowrap">{r.contact_no || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-500 font-bold text-sm tabular-nums whitespace-nowrap">{r.contact_no || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-indigo-400 font-bold text-xs lowercase tabular-nums whitespace-nowrap">{r.email_id || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-indigo-400 font-bold text-xs lowercase tabular-nums whitespace-nowrap">{r.email_id || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center font-black text-rose-600 text-xs uppercase">{r.blood_group || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center font-black text-rose-600 text-xs uppercase">{r.blood_group || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-500 font-bold text-[11px] tabular-nums">{r.dob_adhar || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-500 font-bold text-[11px] tabular-nums">{r.dob_adhar || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-400 font-bold text-[11px] tabular-nums">{r.dob_actual || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-400 font-bold text-[11px] tabular-nums">{r.dob_actual || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-600 font-black text-xs uppercase tracking-wider">{r.pan_card || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-600 font-black text-xs uppercase tracking-wider">{r.pan_card || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-500 font-bold text-[11px] leading-relaxed max-w-[200px] line-clamp-2">{r.primary_services || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-500 font-bold text-[11px] leading-relaxed max-w-[200px] line-clamp-2">{r.primary_services || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-400 font-medium text-[11px] leading-relaxed max-w-[200px] line-clamp-2">{r.secondary_services || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-400 font-medium text-[11px] leading-relaxed max-w-[200px] line-clamp-2">{r.secondary_services || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-indigo-600 font-black text-[11px] italic underline decoration-indigo-200">{r.spiritual_master || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-indigo-600 font-black text-[11px] italic underline decoration-indigo-200">{r.spiritual_master || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-600 font-black text-sm">{r.year_joining || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-600 font-black text-sm">{r.year_joining || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-400 font-medium text-[11px] tabular-nums tracking-wide">{r.aadhar_number || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-400 font-medium text-[11px] tabular-nums tracking-wide">{r.aadhar_number || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-500 font-medium text-[10px] leading-snug">{r.relative_contact_1 || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-500 font-medium text-[10px] leading-snug">{r.relative_contact_1 || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-500 font-medium text-[10px] leading-snug">{r.relative_contact_2 || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-500 font-medium text-[10px] leading-snug">{r.relative_contact_2 || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-500 font-medium text-[10px] leading-snug">{r.relative_contact_3 || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-500 font-medium text-[10px] leading-snug">{r.relative_contact_3 || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-500 font-black text-[10px] uppercase tracking-widest">{r.prasadam || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-500 font-black text-[10px] uppercase tracking-widest">{r.prasadam || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-400 font-medium text-[10px] leading-relaxed max-w-[220px] line-clamp-1 hover:line-clamp-none transition-all">{r.address_adhar || "-"}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-400 font-medium text-[10px] leading-relaxed max-w-[220px] line-clamp-1 hover:line-clamp-none transition-all">{r.address_adhar || "—" }</div>
                         </td>
-                         <td className="px-8 py-5">
+                         <td className="px-3 py-1.5">
                             {r.adhar_card_copy_url ? (
                               <button 
                                 onClick={(e) => { e.stopPropagation(); setLightbox({ url: r.adhar_card_copy_url, title: `${r.initiated_name || r.legal_name} - Aadhar Copy` }); }}
@@ -1112,7 +1114,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                               </button>
                             ) : "- "}
                          </td>
-                         <td className="px-8 py-5">
+                         <td className="px-3 py-1.5">
                             {r.pan_card_copy_url ? (
                               <button 
                                 onClick={(e) => { e.stopPropagation(); setLightbox({ url: r.pan_card_copy_url, title: `${r.initiated_name || r.legal_name} - PAN Copy` }); }}
@@ -1122,10 +1124,10 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                               </button>
                             ) : "- "}
                          </td>
-                        <td className="px-8 py-5">
-                           <div className="text-slate-400 font-medium text-xs italic">{r.custom_counsellor || "- "}</div>
+                        <td className="px-3 py-1.5">
+                           <div className="text-slate-400 font-medium text-xs italic">{r.custom_counsellor || "—" }</div>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-3 py-1.5">
                            <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => { setSelectedRecord(r); setIsEditing(true); }} className="w-10 h-10 bg-slate-50 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 rounded-xl transition-all flex items-center justify-center shadow-sm">
                                  <Edit2 className="w-4 h-4" />
@@ -1154,14 +1156,14 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
       {/* Edit Slide-over or Modal */}
       {isEditing && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-300">
-           <div className="bg-white w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[4rem] shadow-2xl border-t sm:border border-white/20 p-8 sm:p-16 space-y-12 animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 relative">
+           <div className="bg-white w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[4rem] shadow-2xl border-t sm:border border-white/20 p-4 sm:p-16 space-y-5 animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 relative">
               
               <button type="button" onClick={() => setIsEditing(false)} className="absolute top-8 right-8 w-12 h-12 bg-slate-100 text-slate-400 hover:bg-rose-500 hover:text-white rounded-2xl flex items-center justify-center transition-all shadow-sm">
                 <X className="w-6 h-6" />
               </button>
 
               <div>
-                 <h3 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tighter font-outfit uppercase">{selectedRecord?.id ? "Edit Record" : "New Devotee"}</h3>
+                 <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tighter font-outfit uppercase">{selectedRecord?.id ? "Edit Record" : "New Devotee"}</h3>
                  <p className="text-slate-400 font-bold mt-2">Adjust devotee details inside the master database directory.</p>
               </div>
 
@@ -1190,7 +1192,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                     STEP 1: PRIMARY PROFILE IDENTITY
                    ==================================== */}
                 {editStep === 1 && (
-                  <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500">
+                  <div className="space-y-6 sm:space-y-4 animate-in fade-in duration-500">
                     <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2">
                       <div>
                         <h2 className="text-xl sm:text-2xl font-black text-slate-800 uppercase tracking-tight">Identity Details</h2>
@@ -1257,7 +1259,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                     </div>
 
                     <div className="flex justify-end pt-4">
-                      <button type="button" onClick={() => setEditStep(2)} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-orange-600 to-amber-500 text-white font-black text-xs uppercase tracking-[0.15em] px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl hover:scale-105 hover:shadow-orange-500/25 active:scale-95 transition-all shadow-lg shadow-orange-500/10">
+                      <button type="button" onClick={() => setEditStep(2)} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-orange-600 to-amber-500 text-white font-black text-xs uppercase tracking-[0.15em] px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl hover:scale-105 hover:shadow-orange-500/25 active:scale-95 transition-all shadow-lg shadow-orange-500/10">
                         Continue to Contact
                         <ArrowRight className="w-4 h-4" />
                       </button>
@@ -1269,7 +1271,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                     STEP 2: CONTACT, SERVICES & RELATIVES
                    ==================================== */}
                 {editStep === 2 && (
-                  <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500">
+                  <div className="space-y-6 sm:space-y-4 animate-in fade-in duration-500">
                     <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2">
                       <div>
                         <h2 className="text-xl sm:text-2xl font-black text-slate-800 uppercase tracking-tight">Communication & Spiritual</h2>
@@ -1341,7 +1343,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                       </div>
 
                       {/* Devotional Services Section */}
-                      <div className="md:col-span-2 bg-violet-50/30 border-2 border-violet-100/60 p-5 sm:p-6 rounded-[2rem] grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 relative overflow-hidden">
+                      <div className="md:col-span-2 bg-violet-50/30 border-2 border-violet-100/60 p-5 sm:p-6 rounded-2xl grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-violet-200/20 rounded-full -mr-16 -mt-16 blur-2xl pointer-events-none"></div>
                         <div className="space-y-1">
                           <label className="text-[11px] font-black text-violet-600 uppercase tracking-wider pl-1">Primary Devotional Services*</label>
@@ -1355,7 +1357,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                       </div>
 
                       {/* Address block */}
-                      <div className="space-y-1 md:col-span-2 bg-cyan-50/30 border-2 border-cyan-100/60 p-5 sm:p-6 rounded-[2rem] grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 relative overflow-hidden">
+                      <div className="space-y-1 md:col-span-2 bg-cyan-50/30 border-2 border-cyan-100/60 p-5 sm:p-6 rounded-2xl grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-200/20 rounded-full -mr-16 -mt-16 blur-2xl pointer-events-none"></div>
                         <div className="space-y-1">
                           <label className="text-[11px] font-black text-cyan-700 uppercase tracking-wider pl-1">Aadhar Card Address*</label>
@@ -1368,7 +1370,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                       </div>
 
                       {/* Relative Contacts Section */}
-                      <div className="md:col-span-2 bg-indigo-50/30 p-4 sm:p-8 rounded-[2rem] border-2 border-indigo-100/70 space-y-6 shadow-inner relative overflow-hidden">
+                      <div className="md:col-span-2 bg-indigo-50/30 p-4 sm:p-4 rounded-2xl border-2 border-indigo-100/70 space-y-6 shadow-inner relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-200/20 rounded-full -mr-16 -mt-16 blur-2xl pointer-events-none"></div>
                         <div>
                            <span className="text-[11px] font-black text-indigo-700 uppercase tracking-[0.18em] block mb-1 pl-1">Relative / Family Contacts*</span>
@@ -1446,7 +1448,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                       <button type="button" onClick={() => setEditStep(1)} className="w-full sm:w-auto font-black text-xs uppercase tracking-widest text-slate-400 px-6 py-3.5 sm:py-4 rounded-2xl hover:bg-slate-50 transition-all">
                         Back
                       </button>
-                      <button type="button" onClick={() => setEditStep(3)} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-blue-500 text-white font-black text-xs uppercase tracking-[0.15em] px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl hover:scale-105 hover:shadow-indigo-500/25 active:scale-95 transition-all shadow-lg shadow-indigo-500/10">
+                      <button type="button" onClick={() => setEditStep(3)} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-blue-500 text-white font-black text-xs uppercase tracking-[0.15em] px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl hover:scale-105 hover:shadow-indigo-500/25 active:scale-95 transition-all shadow-lg shadow-indigo-500/10">
                         Continue to Proofs
                         <ArrowRight className="w-4 h-4" />
                       </button>
@@ -1458,7 +1460,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                     STEP 3: VERIFICATION DOCUMENTS
                    ==================================== */}
                 {editStep === 3 && (
-                  <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500">
+                  <div className="space-y-6 sm:space-y-4 animate-in fade-in duration-500">
                     <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2">
                       <div>
                         <h2 className="text-xl sm:text-2xl font-black text-slate-800 uppercase tracking-tight">ID Proof & Documents</h2>
@@ -1489,7 +1491,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 pt-2 sm:pt-4">
                       
                       {/* File 1: Profile Photo */}
-                      <div className="flex flex-col items-center justify-center p-5 sm:p-6 bg-pink-50/20 border-2 border-dashed border-pink-200 rounded-[1.5rem] sm:rounded-[2rem] text-center relative group hover:border-pink-400 transition-all shadow-sm">
+                      <div className="flex flex-col items-center justify-center p-5 sm:p-6 bg-pink-50/20 border-2 border-dashed border-pink-200 rounded-[1.5rem] sm:rounded-2xl text-center relative group hover:border-pink-400 transition-all shadow-sm">
                         <Camera className="w-7 h-7 sm:w-8 sm:h-8 text-pink-400 mb-3 group-hover:scale-110 transition-transform duration-300" />
                         <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-pink-700">Personal Photo*</span>
                         <p className="text-[9px] text-pink-500/70 font-bold mt-1 leading-tight mb-4">Front portrait image.</p>
@@ -1513,7 +1515,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                       </div>
 
                       {/* File 2: Aadhar Card Copy */}
-                      <div className="flex flex-col items-center justify-center p-5 sm:p-6 bg-sky-50/20 border-2 border-dashed border-sky-200 rounded-[1.5rem] sm:rounded-[2rem] text-center relative group hover:border-sky-400 transition-all shadow-sm">
+                      <div className="flex flex-col items-center justify-center p-5 sm:p-6 bg-sky-50/20 border-2 border-dashed border-sky-200 rounded-[1.5rem] sm:rounded-2xl text-center relative group hover:border-sky-400 transition-all shadow-sm">
                         <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-sky-400 mb-3 group-hover:scale-110 transition-transform duration-300" />
                         <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-sky-700">Aadhar Copy*</span>
                         <p className="text-[9px] text-sky-500/70 font-bold mt-1 leading-tight mb-4">PDF or Image format.</p>
@@ -1537,7 +1539,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                       </div>
 
                       {/* File 3: PAN Card Copy */}
-                      <div className="flex flex-col items-center justify-center p-5 sm:p-6 bg-amber-50/20 border-2 border-dashed border-amber-200 rounded-[1.5rem] sm:rounded-[2rem] text-center relative group hover:border-amber-400 transition-all shadow-sm">
+                      <div className="flex flex-col items-center justify-center p-5 sm:p-6 bg-amber-50/20 border-2 border-dashed border-amber-200 rounded-[1.5rem] sm:rounded-2xl text-center relative group hover:border-amber-400 transition-all shadow-sm">
                         <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-amber-400 mb-3 group-hover:scale-110 transition-transform duration-300" />
                         <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-700">PAN Card Copy*</span>
                         <p className="text-[9px] text-amber-500/70 font-bold mt-1 leading-tight mb-4">Front side scan copy.</p>
@@ -1577,7 +1579,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                         <button 
                           type="submit" 
                           disabled={loading || Object.values(uploadingMap).includes(true)}
-                          className="flex-1 sm:flex-none flex items-center justify-center gap-3 bg-indigo-600 hover:bg-slate-900 text-white font-black text-xs uppercase tracking-[0.18em] px-8 sm:px-10 py-4 sm:py-5 rounded-2xl sm:rounded-[1.8rem] shadow-xl shadow-indigo-500/20 hover:scale-[1.02] sm:hover:scale-105 active:scale-95 disabled:opacity-50 disabled:pointer-events-none transition-all duration-300"
+                          className="flex-1 sm:flex-none flex items-center justify-center gap-3 bg-indigo-600 hover:bg-slate-900 text-white font-black text-xs uppercase tracking-[0.18em] px-4 sm:px-5 py-4 sm:py-2.5 rounded-2xl sm:rounded-[1.8rem] shadow-xl shadow-indigo-500/20 hover:scale-[1.02] sm:hover:scale-105 active:scale-95 disabled:opacity-50 disabled:pointer-events-none transition-all duration-300"
                         >
                           {loading ? (
                             <>
@@ -1604,7 +1606,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
       {/* Registration Review Modal */}
       {isReviewingSubmission && selectedSubmission && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-300">
-           <div className="bg-white w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[4rem] shadow-2xl border-t sm:border border-white/20 p-8 sm:p-12 space-y-10 animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 relative">
+           <div className="bg-white w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[4rem] shadow-2xl border-t sm:border border-white/20 p-4 sm:p-5 space-y-4 animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 relative">
               
               <button onClick={() => setIsReviewingSubmission(false)} className="absolute top-8 right-8 w-12 h-12 bg-slate-100 text-slate-400 hover:bg-rose-500 hover:text-white rounded-2xl flex items-center justify-center transition-all shadow-sm">
                 <X className="w-6 h-6" />
@@ -1612,14 +1614,14 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
 
               <div>
                  <span className="bg-orange-50 text-orange-600 border border-orange-100 px-4 py-1 rounded-xl text-[10px] font-black tracking-widest uppercase">Profile Audit</span>
-                 <h3 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tighter font-outfit uppercase mt-2">{selectedSubmission.initiated_name || "Uninitiated Devotee"}</h3>
+                 <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tighter font-outfit uppercase mt-2">{selectedSubmission.initiated_name || "Uninitiated Devotee"}</h3>
                  <p className="text-slate-400 font-bold mt-1">Legal: {selectedSubmission.legal_name}</p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  
                  {/* Contact & Personal Metadata */}
-                 <div className="space-y-6 bg-slate-50 p-8 rounded-[2rem] border border-slate-100">
+                 <div className="space-y-6 bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-3">Personal File</h4>
                     <div className="grid grid-cols-2 gap-4 text-sm font-bold text-slate-700">
                        <div><div className="text-[10px] text-slate-400 font-black uppercase">Initiation</div>{selectedSubmission.initiation || "N/A"}</div>
@@ -1729,21 +1731,21 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                           value={rejectionReason} 
                           onChange={(e) => setRejectionReason(e.target.value)}
                           placeholder="Provide brief reason if rejecting submission..." 
-                          className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:bg-white focus:ring-8 focus:ring-rose-50 focus:border-rose-400 outline-none transition-all font-bold text-slate-700 text-sm" 
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-2xl focus:bg-white focus:ring-8 focus:ring-rose-50 focus:border-rose-400 outline-none transition-all font-bold text-slate-700 text-sm" 
                        />
                     </div>
                     <div className="flex gap-3 w-full md:w-auto">
                        <button 
                           onClick={() => handleRejectSubmission(selectedSubmission.id, rejectionReason)}
                           disabled={processingSubmission}
-                          className="flex-1 md:flex-none flex items-center justify-center gap-2 px-8 py-4 bg-rose-50 hover:bg-rose-500 hover:text-white text-rose-500 font-black text-[11px] uppercase tracking-[0.18em] rounded-2xl transition-all shadow-sm"
+                          className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-4 bg-rose-50 hover:bg-rose-500 hover:text-white text-rose-500 font-black text-[11px] uppercase tracking-[0.18em] rounded-2xl transition-all shadow-sm"
                        >
                           <UserX className="w-4 h-4" /> Reject
                        </button>
                        <button 
                           onClick={() => handleApproveSubmission(selectedSubmission.id)}
                           disabled={processingSubmission}
-                          className="flex-1 md:flex-none flex items-center justify-center gap-2 px-10 py-5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:scale-105 text-white font-black text-[11px] uppercase tracking-[0.18em] rounded-[1.5rem] shadow-xl shadow-emerald-200 transition-all"
+                          className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:scale-105 text-white font-black text-[11px] uppercase tracking-[0.18em] rounded-[1.5rem] shadow-xl shadow-emerald-200 transition-all"
                        >
                           {processingSubmission ? <Loader2 className="w-4 h-4 animate-spin" /> : <><CheckCircle2 className="w-4 h-4" /> Approve & Transfer</>}
                        </button>
@@ -1774,9 +1776,9 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
           style={{ backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}
         >
            {/* Inner Modal Card */}
-          <div className="bg-white/95 w-full max-w-md rounded-[3.5rem] shadow-[0_0_100px_-10px_rgba(0,0,0,0.5)] border-[8px] border-white p-10 sm:p-14 space-y-10 animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 relative z-[100001]">
+          <div className="bg-white/95 w-full max-w-md rounded-2xl shadow-[0_0_100px_-10px_rgba(0,0,0,0.5)] border-[8px] border-white p-4 sm:p-14 space-y-4 animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 relative z-[100001]">
              <div className="flex flex-col items-center text-center space-y-6">
-                <div className="w-24 h-24 bg-indigo-50 rounded-[2rem] flex items-center justify-center mb-2 shadow-inner">
+                <div className="w-24 h-24 bg-indigo-50 rounded-2xl flex items-center justify-center mb-2 shadow-inner">
                    <AlertCircle className="w-12 h-12 text-indigo-500" />
                 </div>
                 <div>
@@ -1789,13 +1791,13 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                 <button 
                   onClick={confirmConfig.onConfirm}
                   disabled={loading || syncing}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-6 rounded-3xl font-black text-sm uppercase tracking-[0.25em] transition-all shadow-[0_20px_50px_-12px_rgba(79,70,229,0.5)] active:scale-95 disabled:opacity-50"
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-3xl font-black text-sm uppercase tracking-[0.25em] transition-all shadow-[0_20px_50px_-12px_rgba(79,70,229,0.5)] active:scale-95 disabled:opacity-50"
                 >
                    {loading || syncing ? <Loader2 className="w-6 h-6 animate-spin mx-auto text-white/50" /> : "Confirm Action"}
                 </button>
                 <button 
                   onClick={() => setConfirmConfig(null)}
-                  className="w-full bg-slate-100/50 hover:bg-slate-100 text-slate-400 py-6 rounded-3xl font-black text-sm uppercase tracking-[0.25em] transition-all active:scale-95 border border-slate-200/50"
+                  className="w-full bg-slate-100/50 hover:bg-slate-100 text-slate-400 py-3 rounded-3xl font-black text-sm uppercase tracking-[0.25em] transition-all active:scale-95 border border-slate-200/50"
                 >
                    Cancel
                 </button>
@@ -1805,12 +1807,12 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
       )}
       {/* Native Local Inline Proof Lightbox */}
       {lightbox && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[9999] flex items-center justify-center p-4 sm:p-8 animate-in fade-in duration-200" onClick={() => setLightbox(null)}>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[9999] flex items-center justify-center p-4 sm:p-4 animate-in fade-in duration-200" onClick={() => setLightbox(null)}>
           <div 
-            className="bg-white rounded-[2rem] max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-[0_32px_64px_-12px_rgba(0,0,0,0.2)] flex flex-col animate-in zoom-in-95 duration-250" 
+            className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-[0_32px_64px_-12px_rgba(0,0,0,0.2)] flex flex-col animate-in zoom-in-95 duration-250" 
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 sm:px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-white shrink-0">
+            <div className="px-4 sm:px-5 py-2.5 border-b border-slate-100 flex justify-between items-center bg-white shrink-0">
               <div>
                  <h3 className="font-black text-slate-800 uppercase text-[11px] sm:text-xs tracking-widest">{lightbox.title}</h3>
               </div>
@@ -1821,7 +1823,7 @@ export default function BCDBManager({ session, isAdmin }: BCDBManagerProps) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="flex-1 bg-slate-50/50 p-5 sm:p-8 flex items-center justify-center overflow-y-auto min-h-0 w-full">
+            <div className="flex-1 bg-slate-50/50 p-3.5 sm:p-4 flex items-center justify-center overflow-y-auto min-h-0 w-full">
               {(() => {
                  const url = lightbox.url || "";
                  const match = url.match(/(?:id=|\/d\/|uc\?id=)([\w-]+)/);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth-utils";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       .maybeSingle();
 
     // Graceful fallback if table hasn't been created yet
-    const accessMode: "all" | "bcdb" | "selected" =
+    const accessMode: "all" | "bcdb" | "selected" | "bcdb_and_selected" =
       !error && setting?.access_mode ? setting.access_mode : "bcdb";
     const allowedEmails: string[] = Array.isArray(setting?.allowed_emails)
       ? setting.allowed_emails.map((e: string) => e.toLowerCase().trim())
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ hasAccess, access_mode: accessMode });
     }
 
-    // Default: "bcdb" mode
+    // "bcdb" or "bcdb_and_selected" mode
     const { data: profile } = await supabase
       .from("profiles")
       .select("role, roles, email")
@@ -54,6 +54,15 @@ export async function GET(req: NextRequest) {
     }
 
     const emailToCheck = (profile?.email || userEmail).toLowerCase().trim();
+
+    if (
+      accessMode === "bcdb_and_selected" &&
+      ((userEmail && allowedEmails.includes(userEmail)) ||
+        (emailToCheck && allowedEmails.includes(emailToCheck)))
+    ) {
+      return NextResponse.json({ hasAccess: true, access_mode: accessMode });
+    }
+
     if (!emailToCheck) {
       return NextResponse.json({ hasAccess: false, access_mode: accessMode });
     }

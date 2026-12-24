@@ -207,6 +207,16 @@ export default function StoreApprovals() {
   const [modalUserVariantMap, setModalUserVariantMap] = useState<Record<string, string>>({});
   const [modalGuestVariantMap, setModalGuestVariantMap] = useState<Record<string, string>>({});
 
+  const formatRequestedDate = (dateStr?: string | null) => {
+    if (!dateStr) return { date: "—", time: "" };
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return { date: "—", time: "" };
+    return {
+      date: d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+      time: d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+    };
+  };
+
   const formatLastIssuedDate = (dateStr?: string | null) => {
     if (!dateStr) return { date: "Never Issued", duration: "", isNever: true };
     const d = new Date(dateStr);
@@ -349,6 +359,9 @@ export default function StoreApprovals() {
   // INITIALIZATION & FETCHING
   // ---------------------------------------------------------------------------
   const getFreshToken = async (): Promise<string | null> => {
+    if (session?.access_token) {
+      return session.access_token;
+    }
     try {
       const { data: { session: currentSession } } = await supabase.auth.getSession();
       if (currentSession?.access_token) {
@@ -358,7 +371,7 @@ export default function StoreApprovals() {
     } catch (e) {
       console.error("Error getting fresh session:", e);
     }
-    return session?.access_token || null;
+    return null;
   };
 
   useEffect(() => {
@@ -393,43 +406,49 @@ export default function StoreApprovals() {
   }, []);
 
   const fetchAllData = async (token: string) => {
-    setLoading(true);
+    // Only block UI on the Pending Queue; load heavy audit history, items & users in background!
+    const hasPendingAlready = requests.length > 0;
+    if (!hasPendingAlready) setLoading(true);
+
     try {
-      const [pendingRes, approvedRes, reimbRes, itemsRes, usersRes] = await Promise.all([
-        fetch('/api/store/requests?mode=pending', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('/api/store/requests?mode=approved', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('/api/store/reimbursements', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('/api/store/items?all=true', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('/api/store/admin/users', { headers: { 'Authorization': `Bearer ${token}` } })
-      ]);
-
-      const [pendingData, approvedData, reimbData, itemsData, usersData] = await Promise.all([
-        pendingRes.ok ? pendingRes.json() : [],
-        approvedRes.ok ? approvedRes.json() : [],
-        reimbRes.ok ? reimbRes.json() : [],
-        itemsRes.ok ? itemsRes.json() : [],
-        usersRes.ok ? usersRes.json() : []
-      ]);
-
-      const enhancedData = (pendingData || []).map((req: any) => {
-        const userApproved = (approvedData || []).filter((a: any) => a.user_id === req.user_id && a.item_id === req.item_id);
-        const lastApproved = userApproved.length > 0 ? userApproved[0] : null;
-        return {
-          ...req,
-          lastIssuedDate: lastApproved?.created_at || null
-        };
+      const pendingRes = await fetch('/api/store/requests?mode=pending', {
+        headers: { 'Authorization': `Bearer ${token}` }
       });
-
-      setRequests(enhancedData);
-      setApprovedRequestsHistory(approvedData || []);
-      setReimbursementsHistory(reimbData || []);
-      setItems(itemsData || []);
-      setUsers(usersData || []);
+      if (pendingRes.ok) {
+        const pendingData = await pendingRes.json();
+        setRequests(pendingData || []);
+      }
     } catch (err) {
-      console.error("Error loading approvals data:", err);
+      console.error("Error loading pending approvals:", err);
     } finally {
       setLoading(false);
     }
+
+    // Background load: approved history, reimbursements, items, and users
+    void (async () => {
+      try {
+        const [approvedRes, reimbRes, itemsRes, usersRes] = await Promise.all([
+          fetch('/api/store/requests?mode=approved', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/store/reimbursements', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/store/items?all=true', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/store/admin/users', { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+
+        const [approvedData, reimbData, itemsData, usersData] = await Promise.all([
+          approvedRes.ok ? approvedRes.json() : [],
+          reimbRes.ok ? reimbRes.json() : [],
+          itemsRes.ok ? itemsRes.json() : [],
+          usersRes.ok ? usersRes.json() : []
+        ]);
+
+        setApprovedRequestsHistory(approvedData || []);
+        setReimbursementsHistory(reimbData || []);
+        setItems(itemsData || []);
+        setUsers(usersData || []);
+      } catch (err) {
+        console.error("Error loading background approvals data:", err);
+      }
+    })();
   };
 
   const handleRefreshData = async () => {
@@ -1533,14 +1552,14 @@ export default function StoreApprovals() {
     return [...list].sort((a, b) => (a.full_name || "").localeCompare(b.full_name || ""));
   }, [users, addUserSearchQuery]);
 
-  if (authLoading || loading) return <div className="p-10 text-center"><Loader2 className="animate-spin mx-auto text-devo-500" /></div>;
+  if (authLoading || loading) return <div className="p-4 text-center"><Loader2 className="animate-spin mx-auto text-devo-500" /></div>;
 
   const canAccessApprovals = storeUser?.can_access_approvals ?? (storeUser?.is_store_admin || storeUser?.is_super_or_store_admin || storeUser?.is_store_manager);
 
   if (!canAccessApprovals) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm text-center max-w-md w-full border border-slate-200">
+        <div className="bg-white p-4 rounded-2xl shadow-sm text-center max-w-md w-full border border-slate-200">
           <div className="w-12 h-12 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <AlertTriangle className="w-6 h-6" />
           </div>
@@ -1923,7 +1942,13 @@ export default function StoreApprovals() {
                       )}
                     </div>
 
-                    <div className="text-[11px] text-slate-500 shrink-0">
+                    <div className="text-[11px] text-slate-500 shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+                      {req.created_at && (
+                        <span className="text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-slate-500 shrink-0" />
+                          <span>Req: {formatRequestedDate(req.created_at).date}</span>
+                        </span>
+                      )}
                       {(() => {
                         const lastIssuedInfo = formatLastIssuedDate(req.lastIssuedDate);
                         if (lastIssuedInfo.isNever) {
@@ -1973,7 +1998,7 @@ export default function StoreApprovals() {
             })}
 
             {filteredT1Requests.length === 0 && (
-              <div className="p-8 text-center text-slate-400 font-medium bg-slate-50 rounded-xl border border-slate-200 text-xs">
+              <div className="p-4 text-center text-slate-400 font-medium bg-slate-50 rounded-xl border border-slate-200 text-xs">
                 {hasT1ActiveFilters ? "No pending requests match your active search/filter criteria." : "No pending requests to approve."}
               </div>
             )}
@@ -1997,6 +2022,7 @@ export default function StoreApprovals() {
                   <th className="p-4 text-xs font-bold text-slate-500 uppercase">Devotee / Guest</th>
                   <th className="p-4 text-xs font-bold text-slate-500 uppercase">Item Requested</th>
                   <th className="p-4 text-xs font-bold text-slate-500 uppercase text-center">Qty</th>
+                  <th className="p-4 text-xs font-bold text-slate-500 uppercase">Requested On</th>
                   <th className="p-4 text-xs font-bold text-slate-500 uppercase">Last Issued Date</th>
                   <th className="p-4 text-xs font-bold text-slate-500 uppercase text-right">Actions</th>
                 </tr>
@@ -2041,6 +2067,20 @@ export default function StoreApprovals() {
 
                       <td className="p-4 text-center font-mono font-bold text-slate-700 text-sm">
                         {req.quantity}
+                      </td>
+
+                      <td className="p-4 text-xs font-medium whitespace-nowrap">
+                        {(() => {
+                          const reqInfo = formatRequestedDate(req.created_at);
+                          return (
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-slate-800">{reqInfo.date}</div>
+                              {reqInfo.time && (
+                                <div className="text-[11px] font-semibold text-slate-500 font-mono">{reqInfo.time}</div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td className="p-4 text-xs font-medium">
@@ -2102,7 +2142,7 @@ export default function StoreApprovals() {
 
                 {filteredT1Requests.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="p-12 text-center text-slate-400 font-medium">
+                    <td colSpan={6} className="p-5 text-center text-slate-400 font-medium">
                       {hasT1ActiveFilters ? "No pending requests match your active search/filter criteria." : "No pending requests to approve."}
                     </td>
                   </tr>
@@ -2423,7 +2463,7 @@ export default function StoreApprovals() {
             })}
 
             {filteredT2History.length === 0 && (
-              <div className="p-8 text-center text-slate-400 font-medium bg-slate-50 rounded-xl border border-slate-200 text-xs">
+              <div className="p-4 text-center text-slate-400 font-medium bg-slate-50 rounded-xl border border-slate-200 text-xs">
                 {hasT2ActiveFilters ? "No history entries match your active search/filter criteria." : "No history records found."}
               </div>
             )}
@@ -2537,7 +2577,7 @@ export default function StoreApprovals() {
 
                 {filteredT2History.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="p-12 text-center text-slate-400 font-medium">
+                    <td colSpan={7} className="p-5 text-center text-slate-400 font-medium">
                       {hasT2ActiveFilters ? "No history entries match your active search/filter criteria." : "No history records found."}
                     </td>
                   </tr>

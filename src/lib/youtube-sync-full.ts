@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@/lib/local-db-client';
 import { supabaseYtAdmin as supabaseYt } from "./supabase-yt";
 
 

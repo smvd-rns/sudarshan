@@ -812,7 +812,7 @@ export default function CreateUserRequestPage() {
               })}
 
               {filteredAndSortedItems.length === 0 && (
-                <div className="bg-white p-8 text-center text-slate-400 font-medium rounded-2xl border border-slate-200 text-xs">
+                <div className="bg-white p-4 text-center text-slate-400 font-medium rounded-2xl border border-slate-200 text-xs">
                   No store items found matching "{searchQuery}"
                 </div>
               )}
