@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       .maybeSingle();
 
     // Graceful fallback if table hasn't been created yet
-    const accessMode: "all" | "bcdb" | "selected" =
+    const accessMode: "all" | "bcdb" | "selected" | "bcdb_and_selected" =
       !error && setting?.access_mode ? setting.access_mode : "bcdb";
     const allowedEmails: string[] = Array.isArray(setting?.allowed_emails)
       ? setting.allowed_emails.map((e: string) => e.toLowerCase().trim())
@@ -38,7 +38,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ hasAccess, access_mode: accessMode });
     }
 
-    // Default: "bcdb" mode
+    if (accessMode === "bcdb_and_selected" && userEmail && allowedEmails.includes(userEmail)) {
+      return NextResponse.json({ hasAccess: true, access_mode: accessMode });
+    }
+
+    // "bcdb" or "bcdb_and_selected" (fallback to BCDB & admin check)
     const { data: profile } = await supabase
       .from("profiles")
       .select("role, roles, email")
@@ -56,6 +60,10 @@ export async function GET(req: NextRequest) {
     const emailToCheck = (profile?.email || userEmail).toLowerCase().trim();
     if (!emailToCheck) {
       return NextResponse.json({ hasAccess: false, access_mode: accessMode });
+    }
+
+    if (accessMode === "bcdb_and_selected" && allowedEmails.includes(emailToCheck)) {
+      return NextResponse.json({ hasAccess: true, access_mode: accessMode });
     }
 
     const { data: bcdbRecord } = await supabase

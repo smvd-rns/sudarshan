@@ -11,6 +11,7 @@ import {
   Search,
   Shield,
   Users,
+  UserPlus,
   Globe,
   X,
 } from "lucide-react";
@@ -21,7 +22,7 @@ interface KmsAccessManagerProps {
   users?: any[];
 }
 
-type AccessMode = "all" | "bcdb" | "selected";
+type AccessMode = "all" | "bcdb" | "selected" | "bcdb_and_selected";
 
 export default function KmsAccessManager({ session, users = [] }: KmsAccessManagerProps) {
   const [accessMode, setAccessMode] = useState<AccessMode>("bcdb");
@@ -252,7 +253,7 @@ export default function KmsAccessManager({ session, users = [] }: KmsAccessManag
       )}
 
       {/* Access Mode Selector */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <button
           type="button"
           onClick={() => setAccessMode("all")}
@@ -289,7 +290,27 @@ export default function KmsAccessManager({ session, users = [] }: KmsAccessManag
             <span className="text-sm font-black uppercase tracking-wider text-slate-800">BCDB Group</span>
           </div>
           <p className="text-xs text-slate-500 font-medium">
-            Only verified BCDB Ashram members & admins can access.
+            Only verified BCDB Ashram members &amp; admins can access.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAccessMode("bcdb_and_selected")}
+          className={`p-5 rounded-2xl border-2 text-left transition-all ${
+            accessMode === "bcdb_and_selected"
+              ? "border-orange-600 bg-orange-50/60 shadow-md"
+              : "border-slate-200 hover:border-slate-300 bg-white"
+          }`}
+        >
+          <div className="flex items-center gap-3 mb-2">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${accessMode === "bcdb_and_selected" ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-500"}`}>
+              <UserPlus className="w-4 h-4" />
+            </div>
+            <span className="text-sm font-black uppercase tracking-wider text-slate-800">BCDB + Selected</span>
+          </div>
+          <p className="text-xs text-slate-500 font-medium">
+            Verified BCDB Ashram members &amp; admins, plus any selected email IDs below.
           </p>
         </button>
 
@@ -315,7 +336,7 @@ export default function KmsAccessManager({ session, users = [] }: KmsAccessManag
       </div>
 
       {/* Selected Emails Editor */}
-      {accessMode === "selected" && (
+      {(accessMode === "selected" || accessMode === "bcdb_and_selected") && (
         <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-5">
           <div>
             <label className="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">
@@ -356,7 +377,9 @@ export default function KmsAccessManager({ session, users = [] }: KmsAccessManag
             </div>
             {allowedEmails.length === 0 ? (
               <p className="text-xs text-slate-400 italic">
-                No email IDs added yet. Nobody will see the KMS Portal until at least one email is added.
+                {accessMode === "bcdb_and_selected"
+                  ? "No extra email IDs added yet. BCDB Ashram members & admins still have access; add emails below to grant access to additional users."
+                  : "No email IDs added yet. Nobody will see the KMS Portal until at least one email is added."}
               </p>
             ) : (
               <div className="flex flex-wrap gap-2">

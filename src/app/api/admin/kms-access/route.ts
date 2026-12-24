@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
     const accessMode = body?.access_mode;
     const rawEmails: string[] = Array.isArray(body?.allowed_emails) ? body.allowed_emails : [];
 
-    if (!["all", "bcdb", "selected"].includes(accessMode)) {
+    if (!["all", "bcdb", "selected", "bcdb_and_selected"].includes(accessMode)) {
       return NextResponse.json({ error: "Invalid access_mode" }, { status: 400 });
     }
 
@@ -149,6 +149,12 @@ export async function POST(req: NextRequest) {
       if (error.code === "42P01" || error.message?.includes("does not exist")) {
         return NextResponse.json(
           { error: "Database table portal_access_settings does not exist yet. Please run portal_access_settings.sql in Supabase.", tableMissing: true },
+          { status: 400 }
+        );
+      }
+      if (error.code === "23514" || error.message?.includes("check constraint")) {
+        return NextResponse.json(
+          { error: "Database constraint needs to be updated for 'bcdb_and_selected'. Please run the updated portal_access_settings.sql in Supabase SQL Editor." },
           { status: 400 }
         );
       }
