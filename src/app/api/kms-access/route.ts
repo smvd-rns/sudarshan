@@ -38,7 +38,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ hasAccess, access_mode: accessMode });
     }
 
-    // "bcdb" or "bcdb_and_selected" mode
+    if (accessMode === "bcdb_and_selected" && userEmail && allowedEmails.includes(userEmail)) {
+      return NextResponse.json({ hasAccess: true, access_mode: accessMode });
+    }
+
+    // "bcdb" or "bcdb_and_selected" (fallback to BCDB & admin check)
     const { data: profile } = await supabase
       .from("profiles")
       .select("role, roles, email")
@@ -65,6 +69,10 @@ export async function GET(req: NextRequest) {
 
     if (!emailToCheck) {
       return NextResponse.json({ hasAccess: false, access_mode: accessMode });
+    }
+
+    if (accessMode === "bcdb_and_selected" && allowedEmails.includes(emailToCheck)) {
+      return NextResponse.json({ hasAccess: true, access_mode: accessMode });
     }
 
     const { data: bcdbRecord } = await supabase

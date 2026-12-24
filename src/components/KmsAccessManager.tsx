@@ -11,6 +11,7 @@ import {
   Search,
   Shield,
   Users,
+  UserPlus,
   Globe,
   X,
 } from "lucide-react";

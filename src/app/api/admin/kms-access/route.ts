@@ -181,6 +181,12 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      if (error.code === "23514" || error.message?.includes("check constraint")) {
+        return NextResponse.json(
+          { error: "Database constraint needs to be updated for 'bcdb_and_selected'. Please run the updated portal_access_settings.sql in Supabase SQL Editor." },
+          { status: 400 }
+        );
+      }
       throw error;
     }
 
