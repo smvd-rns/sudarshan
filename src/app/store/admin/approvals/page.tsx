@@ -405,8 +405,34 @@ export default function StoreApprovals() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  const loadHistoryData = async (token: string) => {
+    try {
+      const [approvedRes, reimbRes] = await Promise.all([
+        fetch('/api/store/requests?mode=approved', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch('/api/store/reimbursements', { headers: { 'Authorization': `Bearer ${token}` } }),
+      ]);
+      const [approvedData, reimbData] = await Promise.all([
+        approvedRes.ok ? approvedRes.json() : [],
+        reimbRes.ok ? reimbRes.json() : [],
+      ]);
+      setApprovedRequestsHistory(approvedData || []);
+      setReimbursementsHistory(reimbData || []);
+      setHistoryLoaded(true);
+    } catch (err) {
+      console.error("Error loading approvals history:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "history" && !historyLoaded && session?.access_token) {
+      void loadHistoryData(session.access_token);
+    }
+  }, [activeTab, historyLoaded, session?.access_token]);
+
   const fetchAllData = async (token: string) => {
-    // Only block UI on the Pending Queue; load heavy audit history, items & users in background!
+    // Only block UI on the Pending Queue; load items & users in background, and lazy-load History tab!
     const hasPendingAlready = requests.length > 0;
     if (!hasPendingAlready) setLoading(true);
 
@@ -424,27 +450,30 @@ export default function StoreApprovals() {
       setLoading(false);
     }
 
-    // Background load: approved history, reimbursements, items, and users
+    // Background load: items and users for modals; history only if History tab is active or already loaded
     void (async () => {
       try {
-        const [approvedRes, reimbRes, itemsRes, usersRes] = await Promise.all([
-          fetch('/api/store/requests?mode=approved', { headers: { 'Authorization': `Bearer ${token}` } }),
-          fetch('/api/store/reimbursements', { headers: { 'Authorization': `Bearer ${token}` } }),
+        const tasks: Promise<Response>[] = [
           fetch('/api/store/items?all=true', { headers: { 'Authorization': `Bearer ${token}` } }),
           fetch('/api/store/admin/users', { headers: { 'Authorization': `Bearer ${token}` } })
-        ]);
-
-        const [approvedData, reimbData, itemsData, usersData] = await Promise.all([
-          approvedRes.ok ? approvedRes.json() : [],
-          reimbRes.ok ? reimbRes.json() : [],
-          itemsRes.ok ? itemsRes.json() : [],
-          usersRes.ok ? usersRes.json() : []
-        ]);
-
-        setApprovedRequestsHistory(approvedData || []);
-        setReimbursementsHistory(reimbData || []);
+        ];
+        if (activeTab === "history" || historyLoaded) {
+          tasks.push(
+            fetch('/api/store/requests?mode=approved', { headers: { 'Authorization': `Bearer ${token}` } }),
+            fetch('/api/store/reimbursements', { headers: { 'Authorization': `Bearer ${token}` } })
+          );
+        }
+        const responses = await Promise.all(tasks);
+        const [itemsData, usersData, approvedData, reimbData] = await Promise.all(
+          responses.map((r) => (r.ok ? r.json() : []))
+        );
         setItems(itemsData || []);
         setUsers(usersData || []);
+        if (approvedData !== undefined) {
+          setApprovedRequestsHistory(approvedData || []);
+          setReimbursementsHistory(reimbData || []);
+          setHistoryLoaded(true);
+        }
       } catch (err) {
         console.error("Error loading background approvals data:", err);
       }
@@ -469,25 +498,9 @@ export default function StoreApprovals() {
     const res = await fetch('/api/store/requests?mode=pending', {
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    
     if (res.ok) {
       const pendingData = await res.json();
-      
-      const resApproved = await fetch('/api/store/requests?mode=approved', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      let approvedData: any[] = [];
-      if (resApproved.ok) approvedData = await resApproved.json();
-
-      const enhancedData = pendingData.map((req: any) => {
-        const userApproved = approvedData.filter(a => a.user_id === req.user_id && a.item_id === req.item_id);
-        const lastApproved = userApproved.length > 0 ? userApproved[0] : null;
-        return {
-          ...req,
-          lastIssuedDate: lastApproved?.created_at || null
-        };
-      });
-      setRequests(enhancedData);
+      setRequests(pendingData || []);
     }
   };
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
+import { query } from '@/lib/db';
 import { supabaseIdktAdmin } from '@/lib/supabaseIdkt';
-import { supabaseAdmin } from '@/lib/supabase';
 import { getUserFromToken } from '@/lib/auth-utils';
 import { getVariantCost } from '@/lib/store-variant-utils';
 import { logStoreActivity } from '@/lib/store-logger';
@@ -13,29 +13,19 @@ async function checkIsAdmin(userId: string) {
     return cached.isAdmin;
   }
 
-  const { data: storeUser } = await supabaseIdktAdmin!
-    .from('store_users')
-    .select('is_store_admin')
-    .eq('id', userId)
-    .maybeSingle();
+  const res = await query<{ is_admin: boolean }>(
+    `SELECT (
+      EXISTS (SELECT 1 FROM sudarshan.store_users WHERE id = $1 AND is_store_admin = true)
+      OR EXISTS (
+        SELECT 1 FROM sudarshan.profiles
+        WHERE id = $1
+          AND (role IN (1, 8, 9) OR (roles IS NOT NULL AND roles && ARRAY[1, 8, 9]::integer[]))
+      )
+    ) AS is_admin`,
+    [userId]
+  );
 
-  if (storeUser?.is_store_admin) {
-    adminCheckCache.set(userId, { isAdmin: true, timestamp: Date.now() });
-    return true;
-  }
-
-  const { data: profile } = await supabaseAdmin!
-    .from('profiles')
-    .select('role, roles')
-    .eq('id', userId)
-    .maybeSingle();
-
-  const rawRoles = Array.isArray(profile?.roles) 
-    ? profile.roles 
-    : [profile?.role].filter((r: any) => r != null);
-
-  const uRoles = rawRoles.map((r: any) => Number(r)).filter((r: any) => !isNaN(r));
-  const isAdmin = uRoles.includes(1) || uRoles.includes(8) || uRoles.includes(9);
+  const isAdmin = Boolean(res.rows[0]?.is_admin);
   adminCheckCache.set(userId, { isAdmin, timestamp: Date.now() });
   return isAdmin;
 }
@@ -44,69 +34,85 @@ export async function GET(request: Request) {
   try {
     const authHeader = request.headers.get("Authorization");
     if (!authHeader) return NextResponse.json({ error: "No auth header" }, { status: 401 });
-    const token = authHeader.replace("Bearer ", "");
-    
+
     const user = getUserFromToken(request);
     if (!user || !user.id) return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-    
-    if (!supabaseIdktAdmin) return NextResponse.json({ error: "IDKT DB not configured" }, { status: 500 });
 
     const { searchParams } = new URL(request.url);
     const mode = searchParams.get('mode'); // 'all', 'pending', 'approved', 'mine'
 
-    let query = supabaseIdktAdmin!
-      .from('store_requests')
-      .select(`
-        id, user_id, item_id, quantity, selected_variant, status, created_at,
-        store_items (item_code, item_name, cost, variants),
-        store_users (full_name, email, temple, store_access_level)
-      `)
-      .order('created_at', { ascending: false });
+    const params: unknown[] = [];
+    let whereSql = '';
 
     if (mode === 'mine') {
-      query = query.eq('user_id', user.id);
+      params.push(user.id);
+      whereSql = 'WHERE r.user_id = $1';
     } else {
-      // Must be admin to query all/pending/approved
       if (!(await checkIsAdmin(user.id))) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
       if (mode === 'pending') {
-        query = query.eq('status', 'pending');
+        whereSql = "WHERE r.status = 'pending'";
       } else if (mode === 'approved') {
-        query = query.eq('status', 'approved');
+        whereSql = "WHERE r.status = 'approved'";
       }
     }
 
-    const { data, error } = await query;
+    const lastIssuedSelect =
+      mode === 'pending'
+        ? `, (
+            SELECT MAX(a.created_at)
+            FROM sudarshan.store_requests a
+            WHERE a.status = 'approved'
+              AND a.user_id = r.user_id
+              AND a.item_id = r.item_id
+          ) AS last_issued_date`
+        : '';
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const sql = `
+      SELECT
+        r.id, r.user_id, r.item_id, r.quantity, r.selected_variant, r.status, r.created_at,
+        i.item_code, i.item_name, i.cost AS item_cost, i.variants AS item_variants,
+        u.full_name, u.email, u.temple, u.store_access_level
+        ${lastIssuedSelect}
+      FROM sudarshan.store_requests r
+      LEFT JOIN sudarshan.store_items i ON i.id = r.item_id
+      LEFT JOIN sudarshan.store_users u ON u.id = r.user_id
+      ${whereSql}
+      ORDER BY r.created_at DESC
+    `;
 
-    // For pending mode, attach lastIssuedDate directly on the server so client doesn't need to wait for all 1,200+ approved rows
-    if (mode === 'pending' && Array.isArray(data) && data.length > 0) {
-      const userIds = Array.from(new Set(data.map((r: any) => r.user_id).filter(Boolean)));
-      if (userIds.length > 0) {
-        const { data: recentApproved } = await supabaseIdktAdmin!
-          .from('store_requests')
-          .select('user_id, item_id, created_at')
-          .eq('status', 'approved')
-          .in('user_id', userIds)
-          .order('created_at', { ascending: false });
-
-        if (Array.isArray(recentApproved)) {
-          const lastMap = new Map<string, string>();
-          for (const a of recentApproved) {
-            const k = `${a.user_id}::${a.item_id}`;
-            if (!lastMap.has(k)) lastMap.set(k, a.created_at);
+    const res = await query<any>(sql, params);
+    const data = res.rows.map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      item_id: row.item_id,
+      quantity: row.quantity,
+      selected_variant: row.selected_variant,
+      status: row.status,
+      created_at: row.created_at,
+      store_items: row.item_name
+        ? {
+            item_code: row.item_code,
+            item_name: row.item_name,
+            cost: row.item_cost,
+            variants: row.item_variants,
           }
-          for (const r of data as any[]) {
-            r.lastIssuedDate = lastMap.get(`${r.user_id}::${r.item_id}`) || null;
+        : null,
+      store_users: row.email || row.full_name
+        ? {
+            full_name: row.full_name,
+            email: row.email,
+            temple: row.temple,
+            store_access_level: row.store_access_level,
           }
-        }
-      }
-    }
+        : null,
+      ...(mode === 'pending' ? { lastIssuedDate: row.last_issued_date || null } : {}),
+    }));
 
     return NextResponse.json(data);
   } catch (err) {
+    console.error('[GET /api/store/requests] Error:', err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
