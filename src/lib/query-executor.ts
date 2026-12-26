@@ -75,6 +75,38 @@ function assertIdent(name: string, label: string): string {
   return `"${name}"`;
 }
 
+let columnTypesCache: Map<string, string> | null = null;
+async function getColumnTypes(): Promise<Map<string, string>> {
+  if (columnTypesCache) return columnTypesCache;
+  const res = await query<{ table_name: string; column_name: string; data_type: string }>(
+    `SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'sudarshan'`
+  );
+  const map = new Map<string, string>();
+  for (const r of res.rows) {
+    map.set(`${r.table_name}.${r.column_name}`, r.data_type);
+  }
+  columnTypesCache = map;
+  return map;
+}
+
+function serializeParam(table: string, col: string, v: unknown, colTypes: Map<string, string>): unknown {
+  if (v === undefined || v === null) return null;
+  if (v instanceof Date) return v;
+  const dt = colTypes.get(`${table}.${col}`);
+  if (dt === 'json' || dt === 'jsonb') {
+    return typeof v === 'string' ? v : JSON.stringify(v);
+  }
+  if (dt === 'ARRAY') {
+    return v;
+  }
+  if (typeof v === 'object') {
+    if (!Array.isArray(v) || v.some((item) => item !== null && typeof item === 'object')) {
+      return JSON.stringify(v);
+    }
+  }
+  return v;
+}
+
 interface NestedRelation {
   alias: string;
   table: string;
@@ -379,26 +411,29 @@ export async function executeLocalQuery(payload: QueryPayload): Promise<QueryRes
       const rows = Array.isArray(payload.data) ? payload.data : payload.data ? [payload.data] : [];
       if (rows.length === 0) return { data: [], error: null };
 
+      const colTypes = await getColumnTypes();
       const colNames = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
       const colsSql = colNames.map((c) => assertIdent(c, 'column')).join(', ');
 
       const valueTuples = rows.map((row) => {
         const placeholders = colNames.map((c) => {
-          const v = row[c];
-          params.push(v !== undefined && typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date) ? JSON.stringify(v) : v ?? null);
+          params.push(serializeParam(payload.table, c, row[c], colTypes));
           return `$${params.length}`;
         });
         return `(${placeholders.join(', ')})`;
       });
 
       let conflictSql = '';
-      if (payload.action === 'upsert' && payload.onConflict) {
-        const conflictCols = payload.onConflict
-          .split(',')
-          .map((c) => assertIdent(c.trim(), 'conflict column'))
+      const effectiveConflict =
+        payload.onConflict ||
+        (colNames.includes('id') ? 'id' : colNames.includes('day') ? 'day' : undefined);
+      if (payload.action === 'upsert' && effectiveConflict) {
+        const conflictColList = effectiveConflict.split(',').map((c) => c.trim());
+        const conflictCols = conflictColList
+          .map((c) => assertIdent(c, 'conflict column'))
           .join(', ');
         const updates = colNames
-          .filter((c) => !payload.onConflict!.split(',').map((x) => x.trim()).includes(c))
+          .filter((c) => !conflictColList.includes(c))
           .map((c) => `${assertIdent(c, 'column')} = EXCLUDED.${assertIdent(c, 'column')}`);
         conflictSql = updates.length > 0
           ? ` ON CONFLICT (${conflictCols}) DO UPDATE SET ${updates.join(', ')}`
@@ -421,9 +456,10 @@ export async function executeLocalQuery(payload: QueryPayload): Promise<QueryRes
       const entries = Object.entries(row);
       if (entries.length === 0) return { data: [], error: null };
 
+      const colTypes = await getColumnTypes();
       const setSql = entries
         .map(([k, v]) => {
-          params.push(v !== undefined && typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date) ? JSON.stringify(v) : v ?? null);
+          params.push(serializeParam(payload.table, k, v, colTypes));
           return `${assertIdent(k, 'column')} = $${params.length}`;
         })
         .join(', ');
