@@ -83,10 +83,10 @@ export default function Navbar() {
       <nav className="hidden md:flex justify-between items-center h-14 bg-white/95 backdrop-blur-lg sticky top-0 z-[100] border-b border-devo-100/60 shadow-sm px-5">
         <NextLink href="/" className="flex items-center gap-2 group shrink-0">
           <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-devo-500 to-orange-400 flex items-center justify-center text-white font-outfit font-bold text-xs shadow-sm group-hover:shadow-md transition-all group-hover:scale-105">
-            SE
+            S
           </div>
           <span className="font-outfit text-base font-bold text-devo-950 tracking-tight">
-            Spiritual Echoes
+            Sudarshan
           </span>
         </NextLink>
 
@@ -301,10 +301,10 @@ export default function Navbar() {
       <nav className="md:hidden relative h-16 z-[100] bg-white border-b border-slate-100 px-4 flex items-center justify-between">
         <NextLink href="/" className="flex items-center gap-2 group shrink-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-devo-500 to-orange-400 flex items-center justify-center text-white font-outfit font-black text-[10px] shadow-sm">
-            SE
+            S
           </div>
           <span className="font-outfit text-sm font-bold text-devo-950 tracking-tight">
-            Spiritual Echoes
+            Sudarshan
           </span>
         </NextLink>
 

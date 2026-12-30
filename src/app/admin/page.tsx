@@ -3,7 +3,7 @@ import AdminPanel from "@/components/AdminPanel";
 import CacheModeToggle from "@/components/CacheModeToggle";
 
 export const metadata = {
-  title: "Admin Dashboard - Spiritual Echoes",
+  title: "Admin Dashboard - Sudarshan",
 };
 
 export default function AdminPage() {

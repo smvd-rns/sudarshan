@@ -13,7 +13,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 
 export const metadata: Metadata = {
-  title: "Spiritual Echoes - Devotional Discourses",
+  title: "Sudarshan - Devotional Discourses",
   description: "A sanctuary of spiritual knowledge, housing enlightening discourses and lectures.",
   manifest: "/manifest.json",
 };
@@ -46,7 +46,7 @@ export default function RootLayout({
           <footer className="w-full bg-slate-900/5 py-6 mt-12 border-t border-devo-200 text-center">
             <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-sm font-medium text-devo-800">
               <p>
-                © {new Date().getFullYear()} Devotional Discourses Hub. All rights reserved.
+                © {new Date().getFullYear()} Sudarshan. All rights reserved.
               </p>
               <span className="hidden sm:inline text-devo-300">|</span>
               <Link
