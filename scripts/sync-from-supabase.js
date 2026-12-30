@@ -12,11 +12,15 @@ const path = require('path');
 const { Pool } = require('pg');
 
 const projectDir = path.resolve(__dirname, '..');
-const envFile = path.join(projectDir, fs.existsSync(path.join(projectDir, '.env.local')) ? '.env.local' : '.env');
-if (fs.existsSync(envFile)) {
-  for (const line of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^([^#=]+)=(.*)$/);
-    if (m) process.env[m[1].trim()] = m[2].trim().replace(/^["']|["']$/g, '');
+for (const name of ['.env.local', '.env', '.env.supabase.backup']) {
+  const p = path.join(projectDir, name);
+  if (fs.existsSync(p)) {
+    for (const line of fs.readFileSync(p, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^([^#=]+)=(.*)$/);
+      if (m && !process.env[m[1].trim()]) {
+        process.env[m[1].trim()] = m[2].trim().replace(/^["']|["']$/g, '');
+      }
+    }
   }
 }
 

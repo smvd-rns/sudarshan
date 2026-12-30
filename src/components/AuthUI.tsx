@@ -9,6 +9,17 @@ interface AuthUIProps {
   redirectTo?: string;
 }
 
+declare global {
+  interface Window {
+    AndroidAuth?: {
+      isNativeGoogleSignInAvailable?: () => boolean;
+      signInWithGoogle?: () => void;
+    };
+    __onNativeGoogleSignInSuccess?: (idToken: string) => void;
+    __onNativeGoogleSignInError?: (message: string) => void;
+  }
+}
+
 export default function AuthUI({ redirectTo = "/admin" }: AuthUIProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -22,11 +33,45 @@ export default function AuthUI({ redirectTo = "/admin" }: AuthUIProps) {
     const params = new URLSearchParams(window.location.search);
     const err = params.get("error");
     if (err) setAuthError(err);
-  }, []);
+
+    window.__onNativeGoogleSignInSuccess = async (idToken: string) => {
+      try {
+        const res = await fetch("/api/auth/google/native", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setAuthError(data?.error || "Google sign-in failed");
+          setIsLoading(false);
+          return;
+        }
+        window.location.assign(redirectTo);
+      } catch (err: any) {
+        setAuthError(err?.message || "Google sign-in failed");
+        setIsLoading(false);
+      }
+    };
+
+    window.__onNativeGoogleSignInError = (message: string) => {
+      setAuthError(message || "Google sign-in cancelled");
+      setIsLoading(false);
+    };
+
+    return () => {
+      delete window.__onNativeGoogleSignInSuccess;
+      delete window.__onNativeGoogleSignInError;
+    };
+  }, [redirectTo]);
 
   const handleGoogleLogin = () => {
     setIsLoading(true);
     setAuthError("");
+    if (typeof window !== "undefined" && window.AndroidAuth?.signInWithGoogle) {
+      window.AndroidAuth.signInWithGoogle();
+      return;
+    }
     window.location.href = `/api/auth/google?next=${encodeURIComponent(redirectTo)}`;
   };
 
