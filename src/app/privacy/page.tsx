@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-lg font-bold text-slate-900 mb-2">1. Overview</h2>
             <p>
-              This Privacy Policy explains how <strong>Sudarshan</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) collects, uses, and protects information when you use the Sudarshan Android application (package name <code>com.iskconsudarshan.app</code>) and website (<code>https://sudarshan.edulms.co.in</code>).
+              This Privacy Policy explains how <strong>Sudarshan</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) collects, uses, and protects information when you use the Sudarshan Android application (package name <code>com.iskconsudarshan.app</code>) and websites (<code>https://sudarshan.edulms.co.in</code> and <code>https://sudarshan.iskconpune.com</code>).
             </p>
           </section>
 

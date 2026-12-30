@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 import AuthGuard from "@/components/AuthGuard";
@@ -43,9 +44,18 @@ export default function RootLayout({
           <PolicyModal />
           {/* Simplified elegant footer */}
           <footer className="w-full bg-slate-900/5 py-6 mt-12 border-t border-devo-200 text-center">
-            <p className="text-sm font-medium text-devo-800">
-              © {new Date().getFullYear()} Devotional Discourses Hub. All rights reserved.
-            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-sm font-medium text-devo-800">
+              <p>
+                © {new Date().getFullYear()} Devotional Discourses Hub. All rights reserved.
+              </p>
+              <span className="hidden sm:inline text-devo-300">|</span>
+              <Link
+                href="/privacy"
+                className="underline underline-offset-2 hover:text-devo-600 transition-colors"
+              >
+                Privacy Policy
+              </Link>
+            </div>
           </footer>
         </div>
       </body>

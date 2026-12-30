@@ -298,7 +298,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const PUBLIC_ROUTES = ["/", "/shorts", "/iskcon-desire-tree", "/login", "/auth/callback", "/prasadam-count", "/register/bcdb"];
+  const PUBLIC_ROUTES = ["/", "/shorts", "/iskcon-desire-tree", "/login", "/auth/callback", "/prasadam-count", "/register/bcdb", "/privacy"];
 
   function handleRedirect(currentSession: any) {
     if (checkingDb) return;
@@ -399,7 +399,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   // 4. Profile Completion Requirement (only when DB is online and not on auth/registration flow)
   const isProfileComplete = profile?.full_name && profile?.mobile && profile?.temple;
-  const isAuthExemptRoute = pathname === "/login" || pathname === "/auth/callback" || pathname === "/register/bcdb";
+  const isAuthExemptRoute = pathname === "/login" || pathname === "/auth/callback" || pathname === "/register/bcdb" || pathname === "/privacy";
   if (session && profile && !isProfileComplete && !dbOffline && !isAuthExemptRoute) {
     return <ProfileCompletion session={session} profile={profile} refreshProfile={refreshProfile} />;
   }
