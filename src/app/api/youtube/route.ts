@@ -878,10 +878,9 @@ export async function GET(request: NextRequest) {
     let nextOffsetToken = "";
 
     if (!playlistId && channelId) {
-      // DB-FIRST ARCHITECTURE:
-      // - Playlists, Videos (including Page 1!), Shorts, and Load More pages are served immediately from PostgreSQL (~5-15ms).
-      // - Live tab uses 0-token youtube-nocookie.com browse.
-      if (type === "playlists" || type === "videos" || type === "shorts" || !isPage1) {
+      // - Playlists, Shorts, and Load More pages (!isPage1) are served from PostgreSQL / 0-token browse.
+      // - Videos Page 1 uses 1 YouTube API token (cached 30m) + background DB upsert, with DB fallback on error.
+      if (type === "playlists" || type === "shorts" || !isPage1) {
         if (type === "live") {
           return NextResponse.json({
             items: [],
