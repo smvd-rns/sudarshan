@@ -74,8 +74,10 @@ export default function Navbar() {
   const isIdkt = pathname === "/iskcon-desire-tree";
   const isVedabase = pathname.startsWith("/vedabase");
   const isApk = typeof window !== "undefined" && Boolean((window as unknown as { AndroidAuth?: unknown }).AndroidAuth);
-  const vedabaseHref = "https://vedabase.io/en/library/";
-  const vedabaseTarget = isApk ? "_self" : "_blank";
+  // APK opens /vedabase (avoids Ashram Policy popup on older APKs; newer APKs can tap ↗ inside for full top-level view).
+  // Regular web browsers open vedabase.io directly in a new tab.
+  const vedabaseHref = isApk ? "/vedabase" : "https://vedabase.io/en/library/";
+  const vedabaseTarget = isApk ? undefined : "_blank";
   const vedabaseRel = isApk ? undefined : "noopener noreferrer";
 
   if (pathname === "/login" || pathname === "/register/bcdb" || pathname.startsWith("/store/quick-request")) {
