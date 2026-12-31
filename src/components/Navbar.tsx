@@ -73,6 +73,10 @@ export default function Navbar() {
   const isAttendance = pathname === "/attendance";
   const isIdkt = pathname === "/iskcon-desire-tree";
   const isVedabase = pathname.startsWith("/vedabase");
+  const isApk = typeof window !== "undefined" && Boolean((window as unknown as { AndroidAuth?: unknown }).AndroidAuth);
+  const vedabaseHref = "https://vedabase.io/en/library/";
+  const vedabaseTarget = isApk ? "_self" : "_blank";
+  const vedabaseRel = isApk ? undefined : "noopener noreferrer";
 
   if (pathname === "/login" || pathname === "/register/bcdb" || pathname.startsWith("/store/quick-request")) {
     return null;
@@ -185,15 +189,17 @@ export default function Navbar() {
                  <div className="absolute top-full right-0 mt-3 w-64 bg-white/95 backdrop-blur-3xl rounded-3xl border border-slate-200/50 shadow-2xl p-2 z-20 animate-in zoom-in-95 fade-in duration-200">
 
 
-                    <NextLink 
-                      href="/vedabase" 
+                    <a 
+                      href={vedabaseHref}
+                      target={vedabaseTarget}
+                      rel={vedabaseRel}
                       onClick={() => setShowDesktopMore(false)}
                       className={`flex items-center gap-3 px-4 py-3 rounded-2xl transition-all ${pathname.startsWith('/vedabase') ? 'bg-orange-50 text-orange-700' : 'hover:bg-slate-50 text-slate-600'}`}
                     >
                       <BookOpen className="w-4 h-4" />
                       <span className="text-[10px] font-black uppercase tracking-widest flex-1">Vedabase Library</span>
                       <div className={`w-1 h-1 rounded-full bg-orange-500 ${pathname.startsWith('/vedabase') ? 'opacity-100' : 'opacity-0'}`} />
-                    </NextLink>
+                    </a>
 
                     {session && (
                       <NextLink 
@@ -398,12 +404,12 @@ export default function Navbar() {
             <span className={`text-[9px] font-black uppercase tracking-widest ${showMoreMenu ? 'text-indigo-600' : 'text-slate-400'}`}>{showMoreMenu ? 'Close' : 'More'}</span>
           </button>
         ) : (
-          <NextLink href="/vedabase" className="flex flex-col items-center gap-1 group flex-1">
+          <a href={vedabaseHref} target={vedabaseTarget} rel={vedabaseRel} className="flex flex-col items-center gap-1 group flex-1">
             <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${isVedabase ? 'bg-devo-50 text-devo-600 shadow-inner' : 'text-slate-400'}`}>
                <BookOpen className="w-6 h-6" />
             </div>
             <span className={`text-[9px] font-black uppercase tracking-widest ${isVedabase ? 'text-devo-600' : 'text-slate-400'}`}>Vedabase</span>
-          </NextLink>
+          </a>
         )}
       </nav>
 
@@ -429,15 +435,17 @@ export default function Navbar() {
               )}
 
 
-              <NextLink 
-                href="/vedabase" 
+              <a 
+                href={vedabaseHref}
+                target={vedabaseTarget}
+                rel={vedabaseRel}
                 onClick={() => setShowMoreMenu(false)}
                 className={`flex items-center gap-4 px-6 py-3.5 transition-all ${pathname.startsWith('/vedabase') ? 'bg-orange-50/50 text-orange-900 border-l-4 border-orange-600' : 'hover:bg-slate-50 text-slate-600'}`}
               >
                 <BookOpen className={`w-4 h-4 ${pathname.startsWith('/vedabase') ? 'text-orange-600' : 'text-slate-400'}`} />
                 <span className={`text-[11px] font-black uppercase tracking-widest flex-1 ${pathname.startsWith('/vedabase') ? 'text-orange-900' : 'text-slate-600'}`}>Vedabase Library</span>
                 <div className={`w-1.5 h-1.5 rounded-full bg-orange-600 ${pathname.startsWith('/vedabase') ? 'opacity-100' : 'opacity-0'}`} />
-              </NextLink>
+              </a>
 
               <NextLink 
                 href="/notifications" 
