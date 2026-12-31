@@ -72,6 +72,7 @@ export default function Navbar() {
   const isStore = pathname.startsWith('/store');
   const isAttendance = pathname === "/attendance";
   const isIdkt = pathname === "/iskcon-desire-tree";
+  const isVedabase = pathname.startsWith("/vedabase");
 
   if (pathname === "/login" || pathname === "/register/bcdb" || pathname.startsWith("/store/quick-request")) {
     return null;
@@ -397,11 +398,11 @@ export default function Navbar() {
             <span className={`text-[9px] font-black uppercase tracking-widest ${showMoreMenu ? 'text-indigo-600' : 'text-slate-400'}`}>{showMoreMenu ? 'Close' : 'More'}</span>
           </button>
         ) : (
-          <NextLink href="/login" className="flex flex-col items-center gap-1 group flex-1">
-            <div className="p-2 rounded-xl group-active:scale-95 transition-all text-devo-600 bg-devo-50">
-               <User className="w-6 h-6" />
+          <NextLink href="/vedabase" className="flex flex-col items-center gap-1 group flex-1">
+            <div className={`p-2 rounded-xl group-active:scale-95 transition-all ${isVedabase ? 'bg-devo-50 text-devo-600 shadow-inner' : 'text-slate-400'}`}>
+               <BookOpen className="w-6 h-6" />
             </div>
-            <span className="text-[9px] font-black uppercase tracking-widest text-devo-600">Login</span>
+            <span className={`text-[9px] font-black uppercase tracking-widest ${isVedabase ? 'text-devo-600' : 'text-slate-400'}`}>Vedabase</span>
           </NextLink>
         )}
       </nav>
