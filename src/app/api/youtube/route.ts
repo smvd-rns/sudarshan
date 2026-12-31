@@ -842,7 +842,26 @@ export async function GET(request: NextRequest) {
       }
     }
 
+async function prependLiveStreams(channelId: string, items: any[]): Promise<any[]> {
+  try {
+    const liveItems = await getCached(
+      `yt:live:free:${channelId}`,
+      () => fetchLiveStreamsFree(channelId),
+      60
+    );
+    const liveIds = new Set(liveItems.map((l) => l.id));
+    const apiLive = items.filter((it) => it.type === "live" && !liveIds.has(it.id));
+    const allLive = [...liveItems, ...apiLive];
+    if (allLive.length === 0) return items;
+    const allLiveIds = new Set(allLive.map((l) => l.id));
+    return [...allLive, ...items.filter((it) => !allLiveIds.has(it.id))];
+  } catch {
+    return items;
+  }
+}
+
     // Check unified memory/Redis cache first (0ms in memory mode)
+    const isPage1 = !pageToken || pageToken === "" || pageToken === "undefined" || pageToken === "null";
     if (!isLiveTab) {
       const memOrRedisCached = await getCached<any>(
         cacheKey,
@@ -850,6 +869,13 @@ export async function GET(request: NextRequest) {
         CACHE_SECONDS
       );
       if (memOrRedisCached) {
+        if (type === "videos" && !playlistId && channelId && isPage1 && Array.isArray(memOrRedisCached.items)) {
+          const mergedItems = await prependLiveStreams(channelId, memOrRedisCached.items);
+          return NextResponse.json(
+            { ...memOrRedisCached, items: mergedItems },
+            { headers: { "Cache-Control": responseCacheControl } }
+          );
+        }
         return NextResponse.json(memOrRedisCached, {
           headers: { "Cache-Control": responseCacheControl }
         });
@@ -869,8 +895,6 @@ export async function GET(request: NextRequest) {
         googlePageToken = pageToken;
       }
     }
-
-    const isPage1 = !pageToken || pageToken === "" || pageToken === "undefined" || pageToken === "null";
 
     // Step 2: Determine if we should query the database directly
     let useDatabase = false;
@@ -1105,8 +1129,13 @@ export async function GET(request: NextRequest) {
       responseNextToken = data.nextPageToken ?? "";
     }
 
+    const finalItems =
+      type === "videos" && !playlistId && channelId && isPage1
+        ? await prependLiveStreams(channelId, mappedItems)
+        : mappedItems;
+
     const listResult = {
-      items: mappedItems,
+      items: finalItems,
       nextPageToken: responseNextToken,
       channelTitle,
       channelLogo,
