@@ -184,6 +184,16 @@ export default function Navbar() {
                  <div className="absolute top-full right-0 mt-3 w-64 bg-white/95 backdrop-blur-3xl rounded-3xl border border-slate-200/50 shadow-2xl p-2 z-20 animate-in zoom-in-95 fade-in duration-200">
 
 
+                    <NextLink 
+                      href="/vedabase" 
+                      onClick={() => setShowDesktopMore(false)}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-2xl transition-all ${pathname.startsWith('/vedabase') ? 'bg-orange-50 text-orange-700' : 'hover:bg-slate-50 text-slate-600'}`}
+                    >
+                      <BookOpen className="w-4 h-4" />
+                      <span className="text-[10px] font-black uppercase tracking-widest flex-1">Vedabase Library</span>
+                      <div className={`w-1 h-1 rounded-full bg-orange-500 ${pathname.startsWith('/vedabase') ? 'opacity-100' : 'opacity-0'}`} />
+                    </NextLink>
+
                     {session && (
                       <NextLink 
                         href="/notifications" 
@@ -417,6 +427,16 @@ export default function Navbar() {
                 </NextLink>
               )}
 
+
+              <NextLink 
+                href="/vedabase" 
+                onClick={() => setShowMoreMenu(false)}
+                className={`flex items-center gap-4 px-6 py-3.5 transition-all ${pathname.startsWith('/vedabase') ? 'bg-orange-50/50 text-orange-900 border-l-4 border-orange-600' : 'hover:bg-slate-50 text-slate-600'}`}
+              >
+                <BookOpen className={`w-4 h-4 ${pathname.startsWith('/vedabase') ? 'text-orange-600' : 'text-slate-400'}`} />
+                <span className={`text-[11px] font-black uppercase tracking-widest flex-1 ${pathname.startsWith('/vedabase') ? 'text-orange-900' : 'text-slate-600'}`}>Vedabase Library</span>
+                <div className={`w-1.5 h-1.5 rounded-full bg-orange-600 ${pathname.startsWith('/vedabase') ? 'opacity-100' : 'opacity-0'}`} />
+              </NextLink>
 
               <NextLink 
                 href="/notifications" 

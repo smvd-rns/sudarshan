@@ -298,7 +298,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const PUBLIC_ROUTES = ["/", "/shorts", "/iskcon-desire-tree", "/login", "/auth/callback", "/prasadam-count", "/register/bcdb", "/privacy"];
+  const PUBLIC_ROUTES = ["/", "/shorts", "/iskcon-desire-tree", "/vedabase", "/login", "/auth/callback", "/prasadam-count", "/register/bcdb", "/privacy"];
 
   function handleRedirect(currentSession: any) {
     if (checkingDb) return;
