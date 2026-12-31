@@ -38,6 +38,18 @@ export default function PolicyModal() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    const isAllowedVedabaseUrl = (rawUrl: string) => {
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        return (
+          parsed.protocol === "https:" &&
+          (parsed.hostname === "vedabase.io" || parsed.hostname === "www.vedabase.io")
+        );
+      } catch {
+        return false;
+      }
+    };
+
     // 1. Intercept standard <a> anchor link clicks
     const handleGlobalClick = (e: MouseEvent) => {
       const isLaptopView = window.innerWidth >= 1024;
@@ -57,9 +69,10 @@ export default function PolicyModal() {
           const isCurrentOrigin = href.includes(window.location.host);
           const isYouTube = href.includes("youtube.com") || href.includes("youtu.be");
           const isDriveLink = href.includes("drive.google.com");
+          const isVedabaseLink = isAllowedVedabaseUrl(href);
 
-          // Block external links or links opening in another tab (exclude whitelisted Drive links)
-          if (((isExternal && !isCurrentOrigin) || isYouTube || linkTarget === "_blank") && !isDriveLink) {
+          // Block external links or links opening in another tab (exclude whitelisted Drive & Vedabase links)
+          if (((isExternal && !isCurrentOrigin) || isYouTube || linkTarget === "_blank") && !isDriveLink && !isVedabaseLink) {
             e.preventDefault();
             e.stopPropagation();
 
@@ -88,8 +101,9 @@ export default function PolicyModal() {
         const isYouTube = urlStr.includes("youtube.com") || urlStr.includes("youtu.be");
         const isBlankOrSystem = target === "_blank" || target === "_system";
         const isDriveLink = urlStr.includes("drive.google.com");
+        const isVedabaseLink = isAllowedVedabaseUrl(urlStr);
 
-        if (((isExternal && !isCurrentOrigin) || isYouTube || isBlankOrSystem) && !isDriveLink) {
+        if (((isExternal && !isCurrentOrigin) || isYouTube || isBlankOrSystem) && !isDriveLink && !isVedabaseLink) {
           console.warn("[BLOCKED] window.open blocked on laptop view:", url);
           window.dispatchEvent(new CustomEvent("show-policy", {
             detail: {
