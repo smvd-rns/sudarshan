@@ -116,6 +116,12 @@ export default function AdminPanel() {
   const [syncProgress, setSyncProgress] = useState<Record<string, { pages: number, total: number }>>({});
   const [convertingLogos, setConvertingLogos] = useState(false);
   const [conversionResult, setConversionResult] = useState<any>(null);
+  const [deepSyncModal, setDeepSyncModal] = useState<{
+    mode: "confirm" | "started" | "error";
+    channelId: string;
+    channelName?: string;
+    message?: string;
+  } | null>(null);
 
 
   // YouTube Channel Assignments
@@ -2095,7 +2101,7 @@ export default function AdminPanel() {
                         <RotateCcw className={`w-3.5 h-3.5 ${syncingChannels.has(channel.channel_id) ? 'animate-spin' : ''}`} />
                       </button>
                       <button
-                        onClick={() => handleBackgroundSync(channel.channel_id)}
+                        onClick={() => handleBackgroundSync(channel.channel_id, channel.name)}
                         disabled={syncingChannels.has(channel.channel_id)}
                         className={`p-2 rounded-lg border transition-all shadow-sm ${syncingChannels.has(channel.channel_id)
                           ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed'
@@ -2357,6 +2363,118 @@ export default function AdminPanel() {
                   <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex gap-2.5">
                     <button onClick={() => setYtModalOpen(false)} className="flex-grow py-2.5 border border-slate-200 text-slate-500 font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-white transition-all">Discard</button>
                     <button onClick={saveYtChannel} className="flex-[2] py-2.5 bg-indigo-600 text-white font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-black transition-all shadow-md shadow-indigo-100">Commit Changes</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Deep Sync Custom Modal */}
+            {deepSyncModal && (
+              <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[120] flex items-center justify-center p-4">
+                <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200/80 animate-in zoom-in-95 duration-150">
+                  <div className="px-5 pt-5 pb-4 flex items-start gap-3.5">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                        deepSyncModal.mode === "confirm"
+                          ? "bg-amber-50 text-amber-600 border-amber-200"
+                          : deepSyncModal.mode === "started"
+                            ? "bg-emerald-50 text-emerald-600 border-emerald-200"
+                            : "bg-rose-50 text-rose-600 border-rose-200"
+                      }`}
+                    >
+                      {deepSyncModal.mode === "confirm" ? (
+                        <AlertCircle className="w-5 h-5" />
+                      ) : deepSyncModal.mode === "started" ? (
+                        <CheckCircle className="w-5 h-5" />
+                      ) : (
+                        <AlertCircle className="w-5 h-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-black text-slate-900 tracking-tight leading-snug">
+                        {deepSyncModal.mode === "confirm"
+                          ? "Deep Sync Warning"
+                          : deepSyncModal.mode === "started"
+                            ? "Background Sync Started"
+                            : "Sync Failed to Start"}
+                      </h3>
+                      {deepSyncModal.channelName && (
+                        <p className="text-[11px] font-bold text-slate-400 truncate mt-0.5">
+                          {deepSyncModal.channelName}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => setDeepSyncModal(null)}
+                      className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 transition-all shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="px-5 pb-4 space-y-3 text-sm text-slate-600 leading-relaxed">
+                    {deepSyncModal.mode === "confirm" && (
+                      <>
+                        <p className="text-[13px]">
+                          Running a <strong className="text-slate-900">Deep Sync</strong> scans all historical playlists and videos for this channel, which consumes a significant amount of <strong className="text-slate-900">YouTube API quota</strong>.
+                        </p>
+                        <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-[12px] text-indigo-800">
+                          <RotateCcw className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600" />
+                          <span>
+                            If already fully synced, use the <strong>Quick Sync</strong> button (circular arrow) to grab only new updates.
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    {deepSyncModal.mode === "started" && (
+                      <>
+                        <p className="text-[13px]">
+                          The server is now downloading all videos in the background. You can safely close this page and check back later.
+                        </p>
+                        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[12px] text-emerald-800 font-medium">
+                          <Activity className="w-4 h-4 shrink-0 text-emerald-600 animate-pulse" />
+                          <span>
+                            Channel status will update to <strong>completed</strong> when finished.
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    {deepSyncModal.mode === "error" && (
+                      <p className="text-[13px] text-rose-700 bg-rose-50 border border-rose-100 rounded-xl px-3.5 py-2.5">
+                        {deepSyncModal.message || "An unexpected error occurred while starting the background sync."}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex gap-2.5 justify-end">
+                    {deepSyncModal.mode === "confirm" ? (
+                      <>
+                        <button
+                          onClick={() => setDeepSyncModal(null)}
+                          className="px-4 py-2 border border-slate-200 bg-white text-slate-600 font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-slate-100 transition-all"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={() => confirmBackgroundSync(deepSyncModal.channelId, deepSyncModal.channelName)}
+                          className="px-5 py-2 bg-orange-600 text-white font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-orange-700 transition-all shadow-sm flex items-center gap-1.5"
+                        >
+                          <Activity className="w-3.5 h-3.5" />
+                          Start Deep Sync
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => setDeepSyncModal(null)}
+                        className={`px-5 py-2 text-white font-black uppercase text-[10px] tracking-widest rounded-xl transition-all shadow-sm ${
+                          deepSyncModal.mode === "started"
+                            ? "bg-emerald-600 hover:bg-emerald-700"
+                            : "bg-slate-900 hover:bg-black"
+                        }`}
+                      >
+                        {deepSyncModal.mode === "started" ? "Got It" : "Close"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -3818,16 +3936,18 @@ export default function AdminPanel() {
     }
   }
 
-  async function handleBackgroundSync(channelId: string) {
+  function handleBackgroundSync(channelId: string, channelName?: string) {
     if (syncingChannels.has(channelId)) return;
-    
-    const confirmed = window.confirm(
-      "⚠️ Deep Sync Warning\n\n" +
-      "Running a Deep Sync scans ALL historical playlists and videos for this channel, which consumes a significant amount of YouTube API quota.\n\n" +
-      "If the channel is already fully synced, please use the circular arrow (Quick Sync) instead to grab new updates.\n\n" +
-      "Are you sure you want to proceed with a Deep Sync?"
-    );
-    if (!confirmed) return;
+    setDeepSyncModal({
+      mode: "confirm",
+      channelId,
+      channelName,
+    });
+  }
+
+  async function confirmBackgroundSync(channelId: string, channelName?: string) {
+    setDeepSyncModal(null);
+    if (syncingChannels.has(channelId)) return;
     
     setSyncingChannels(prev => new Set(prev).add(channelId));
     
@@ -3845,7 +3965,11 @@ export default function AdminPanel() {
       
       if (!res.ok) throw new Error(data.error || "Failed to start background sync");
       
-      alert(`✅ Background sync started for channel!\n\nThe server is now downloading all videos. You can close this page and come back later.\n\nCheck the channel status — it will update to "completed" when done.`);
+      setDeepSyncModal({
+        mode: "started",
+        channelId,
+        channelName,
+      });
       
       // Once successfully started on server, we can clear the LOCAL syncing state
       // The UI will now show the Background Sync Progress box based on DB status
@@ -3859,7 +3983,12 @@ export default function AdminPanel() {
       fetchYtChannels(true);
 
     } catch (err: any) {
-      alert("Failed to start background sync: " + err.message);
+      setDeepSyncModal({
+        mode: "error",
+        channelId,
+        channelName,
+        message: err.message || "Failed to start background sync",
+      });
       setSyncingChannels(prev => {
         const next = new Set(prev);
         next.delete(channelId);
