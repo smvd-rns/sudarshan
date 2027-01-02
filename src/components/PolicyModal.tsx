@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { ShieldAlert, X, BookOpen, ExternalLink } from "lucide-react";
+import { isDesktopLaptopView } from "@/lib/device";
 
 export default function PolicyModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -52,8 +53,7 @@ export default function PolicyModal() {
 
     // 1. Intercept standard <a> anchor link clicks
     const handleGlobalClick = (e: MouseEvent) => {
-      const isLaptopView = window.innerWidth >= 1024;
-      if (!isLaptopView) return;
+      if (!isDesktopLaptopView()) return;
 
       let target = e.target as HTMLElement | null;
       while (target && target.tagName !== "A") {
@@ -93,8 +93,7 @@ export default function PolicyModal() {
     // 2. Intercept programmatic window.open calls
     const originalOpen = window.open;
     window.open = function(url, target, features) {
-      const isLaptopView = window.innerWidth >= 1024;
-      if (isLaptopView) {
+      if (isDesktopLaptopView()) {
         const urlStr = String(url || "");
         const isExternal = urlStr.startsWith("http://") || urlStr.startsWith("https://") || urlStr.startsWith("//");
         const isCurrentOrigin = urlStr.includes(window.location.host);
@@ -156,6 +155,11 @@ export default function PolicyModal() {
     };
 
     const handleVisibilityChange = () => {
+      if (!isDesktopLaptopView()) {
+        if (!document.hidden) lastBlurTime = 0;
+        return;
+      }
+
       const timeSinceBlur = Date.now() - lastBlurTime;
       const activeEl = document.activeElement;
       const isIframeActive = activeEl?.tagName === "IFRAME";

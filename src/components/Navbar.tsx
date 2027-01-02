@@ -10,6 +10,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { useVmInchargeAccess } from "@/hooks/useVmInchargeAccess";
 import { useStoreAccess, clearStoreAccessCache } from "@/hooks/useStoreAccess";
 import { useKmsAccess, clearKmsAccessCache } from "@/hooks/useKmsAccess";
+import { isApkOrWebView } from "@/lib/device";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -20,7 +21,12 @@ export default function Navbar() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showDesktopMore, setShowDesktopMore] = useState(false);
+  const [isApk, setIsApk] = useState(false);
   const canOpenAttendance = isBcdb || isSuperAdmin || isAttendanceIncharge || isVmIncharge;
+
+  useEffect(() => {
+    setIsApk(isApkOrWebView());
+  }, []);
 
   // New imports for mobile bar
   const HomeIcon = ({ active }: { active?: boolean }) => (
@@ -73,8 +79,8 @@ export default function Navbar() {
   const isAttendance = pathname === "/attendance";
   const isIdkt = pathname === "/iskcon-desire-tree";
   const isVedabase = pathname.startsWith("/vedabase");
-  const isApk = typeof window !== "undefined" && Boolean((window as unknown as { AndroidAuth?: unknown }).AndroidAuth);
-  // APK opens /vedabase (avoids Ashram Policy popup on older APKs; newer APKs can tap ↗ inside for full top-level view).
+  // All APKs/WebViews (including older APKs without window.AndroidAuth) open /vedabase internally
+  // so they don't hit the old APK's native external-link block popup.
   // Regular web browsers open vedabase.io directly in a new tab.
   const vedabaseHref = isApk ? "/vedabase" : "https://vedabase.io/en/library/";
   const vedabaseTarget = isApk ? undefined : "_blank";
