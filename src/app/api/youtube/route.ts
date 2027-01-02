@@ -539,8 +539,9 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const videoId = searchParams.get("videoId");
-  const channelId = searchParams.get("channelId");
+  const channelId = searchParams.get("channelId")?.trim() || null;
   const playlistId = searchParams.get("playlistId"); // For entering a playlist
+  const infoOnly = searchParams.get("infoOnly") === "true";
   const type = searchParams.get("type") ?? "videos";
   let pageToken = searchParams.get("pageToken") ?? "";
   if (pageToken === "undefined" || pageToken === "null") {
@@ -636,6 +637,42 @@ export async function GET(request: NextRequest) {
 
   if (!channelId && !playlistId) {
     return NextResponse.json({ error: "Missing identity parameter" }, { status: 400 });
+  }
+
+  // Fast metadata-only lookup for Admin "Fetch" button (works for brand-new channels not yet in DB)
+  if (infoOnly && channelId) {
+    try {
+      const channelUrl = new URL("https://www.googleapis.com/youtube/v3/channels");
+      channelUrl.searchParams.set("id", channelId);
+      channelUrl.searchParams.set("part", "snippet");
+
+      const { data: cData } = await fetchFromYouTubeWithFallback(channelUrl);
+      const channelItem = cData.items?.[0];
+
+      if (!channelItem) {
+        return NextResponse.json({ error: "YouTube channel not found for this Channel ID" }, { status: 404 });
+      }
+
+      const title = channelItem.snippet?.title || "";
+      const logo =
+        channelItem.snippet?.thumbnails?.high?.url ||
+        channelItem.snippet?.thumbnails?.medium?.url ||
+        channelItem.snippet?.thumbnails?.default?.url ||
+        "";
+
+      return NextResponse.json({
+        items: [],
+        nextPageToken: "",
+        channelTitle: title,
+        channelLogo: logo,
+      });
+    } catch (err: any) {
+      console.error("[YouTube infoOnly] Failed to fetch channel metadata:", err);
+      return NextResponse.json(
+        { error: err?.message || "Failed to fetch channel info from YouTube" },
+        { status: 500 }
+      );
+    }
   }
 
   let channelTitle = "";

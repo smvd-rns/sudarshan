@@ -2133,91 +2133,97 @@ export default function AdminPanel() {
 
             {/* Modal Logic */}
             {ytModalOpen && (
-              <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[110] flex items-center justify-center p-4">
-                <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[3rem] shadow-2xl overflow-hidden border border-white animate-in zoom-in duration-200">
-                  <div className="px-4 py-3 sm:p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                    <h2 className="text-xl sm:text-2xl font-black text-devo-950 tracking-tight">{activeYtChannel?.id ? 'Adjust' : 'Register'} Channel</h2>
-                    <button onClick={() => setYtModalOpen(false)} className="p-2 hover:bg-white rounded-full text-slate-400 transition-all shadow-sm"><X className="w-6 h-6" /></button>
+              <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
+                <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-slate-200/80 animate-in zoom-in-95 duration-150">
+                  <div className="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center bg-slate-50/70">
+                    <h2 className="text-base font-black text-devo-950 tracking-tight">{activeYtChannel?.id ? 'Adjust' : 'Register'} Channel</h2>
+                    <button onClick={() => setYtModalOpen(false)} className="p-1.5 hover:bg-white rounded-lg text-slate-400 hover:text-slate-600 transition-all"><X className="w-4 h-4" /></button>
                   </div>
 
-                  <div className="px-4 py-3 sm:p-8 space-y-5 sm:space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                    <div className="space-y-1">
-                      <label className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Display Index (Portal Order)</label>
-                      <input type="number" value={activeYtChannel?.order_index || 0} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, order_index: parseInt(e.target.value) || 0 }))} className="w-full p-3 sm:p-4 bg-slate-50 border-2 border-slate-200 rounded-xl sm:rounded-2xl focus:border-indigo-500 font-black outline-none transition-all text-sm" />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">YouTube Channel ID</label>
-                      <div className="flex gap-3">
-                        <input type="text" value={activeYtChannel?.channel_id || ""} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, channel_id: e.target.value }))} placeholder="UC..." className="flex-grow p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-indigo-500 font-mono text-sm outline-none transition-all" />
-                        <button onClick={handleFetchYtInfo} disabled={isFetchingYt || !activeYtChannel?.channel_id} className="px-6 bg-slate-950 text-white rounded-2xl hover:bg-black disabled:opacity-30 text-[10px] font-black uppercase tracking-widest transition-all">
-                          {isFetchingYt ? <Loader2 className="w-4 h-4 animate-spin" /> : "Fetch"}
-                        </button>
+                  <div className="px-5 py-4 space-y-3 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 pl-0.5">Display Index</label>
+                        <input type="number" value={activeYtChannel?.order_index || 0} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, order_index: parseInt(e.target.value) || 0 }))} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 font-black outline-none transition-all text-sm" />
                       </div>
-                      {(() => {
-                        const rawId = activeYtChannel?.channel_id?.trim();
-                        if (!rawId) return null;
-                        const match = ytChannels.find((c: any) => c.channel_id?.trim().toLowerCase() === rawId.toLowerCase() && c.id !== activeYtChannel?.id);
-                        if (match) {
-                          return (
-                            <p className="text-xs font-bold text-amber-600 dark:text-amber-400 mt-1.5 pl-1 flex items-center gap-1">
-                              <span>⚠️ Already registered as <strong>&quot;{match.name || match.channel_id}&quot;</strong></span>
-                            </p>
-                          );
-                        }
-                        return null;
-                      })()}
+                      <div className="sm:col-span-2 space-y-1">
+                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 pl-0.5">YouTube Channel ID</label>
+                        <div className="flex gap-2">
+                          <input type="text" value={activeYtChannel?.channel_id || ""} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, channel_id: e.target.value }))} placeholder="UC..." className="flex-grow min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 font-mono text-xs outline-none transition-all" />
+                          <button onClick={handleFetchYtInfo} disabled={isFetchingYt || !activeYtChannel?.channel_id} className="px-4 py-2 bg-slate-950 text-white rounded-xl hover:bg-black disabled:opacity-30 text-[10px] font-black uppercase tracking-widest transition-all shrink-0 flex items-center gap-1.5">
+                            {isFetchingYt ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Fetch"}
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Portal Display Name</label>
-                      <input type="text" value={activeYtChannel?.name || ""} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, name: e.target.value }))} className="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-indigo-500 font-black outline-none transition-all" />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Visibility</label>
-                      <select 
-                        value={activeYtChannel?.visibility || 'public'} 
-                        onChange={(e) => setActiveYtChannel((prev: any) => ({ ...prev, visibility: e.target.value }))}
-                        className="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-indigo-500 font-black outline-none transition-all text-sm"
-                      >
-                        <option value="public">Public (Everyone)</option>
-                        <option value="private">Private (Restricted)</option>
-                      </select>
-                    </div>
+                    {(() => {
+                      const rawId = activeYtChannel?.channel_id?.trim();
+                      if (!rawId) return null;
+                      const match = ytChannels.find((c: any) => c.channel_id?.trim().toLowerCase() === rawId.toLowerCase() && c.id !== activeYtChannel?.id);
+                      if (match) {
+                        return (
+                          <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 pl-0.5 flex items-center gap-1">
+                            <span>⚠️ Already registered as <strong>&quot;{match.name || match.channel_id}&quot;</strong></span>
+                          </p>
+                        );
+                      }
+                      return null;
+                    })()}
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Hide Shorts in Portal</label>
-                      <select 
-                        value={activeYtChannel?.hide_shorts ? 'true' : 'false'} 
-                        onChange={(e) => setActiveYtChannel((prev: any) => ({ ...prev, hide_shorts: e.target.value === 'true' }))}
-                        className="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-indigo-500 font-black outline-none transition-all text-sm"
-                      >
-                        <option value="false">Show Shorts (Default)</option>
-                        <option value="true">Hide Shorts (Do Not Show)</option>
-                      </select>
+                      <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 pl-0.5">Portal Display Name</label>
+                      <input type="text" value={activeYtChannel?.name || ""} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, name: e.target.value }))} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 font-bold text-sm outline-none transition-all" />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 pl-0.5">Visibility</label>
+                        <select 
+                          value={activeYtChannel?.visibility || 'public'} 
+                          onChange={(e) => setActiveYtChannel((prev: any) => ({ ...prev, visibility: e.target.value }))}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 font-bold outline-none transition-all text-xs"
+                        >
+                          <option value="public">Public (Everyone)</option>
+                          <option value="private">Private (Restricted)</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 pl-0.5">Shorts in Portal</label>
+                        <select 
+                          value={activeYtChannel?.hide_shorts ? 'true' : 'false'} 
+                          onChange={(e) => setActiveYtChannel((prev: any) => ({ ...prev, hide_shorts: e.target.value === 'true' }))}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 font-bold outline-none transition-all text-xs"
+                        >
+                          <option value="false">Show Shorts</option>
+                          <option value="true">Hide Shorts</option>
+                        </select>
+                      </div>
                     </div>
 
                     {activeYtChannel?.visibility === 'private' && (
-                      <div className="space-y-4 pt-2 border-t border-slate-100">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Assigned Users</label>
+                      <div className="space-y-2 pt-2 border-t border-slate-100">
+                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 pl-0.5">Assigned Users</label>
                         
                         <div className="relative">
                           <button
                             type="button"
                             onClick={() => setYtUserDropdownOpen(!ytUserDropdownOpen)}
-                            className="w-full px-4 py-4 bg-indigo-50 border-2 border-indigo-100 rounded-2xl font-bold text-sm text-left text-indigo-900 outline-none hover:bg-indigo-100 transition-all flex justify-between items-center"
+                            className="w-full px-3 py-2.5 bg-indigo-50 border border-indigo-100 rounded-xl font-bold text-xs text-left text-indigo-900 outline-none hover:bg-indigo-100 transition-all flex justify-between items-center"
                           >
                             <span>Add User to Channel</span>
-                            <Plus className="w-4 h-4" />
+                            <Plus className="w-3.5 h-3.5" />
                           </button>
 
                           {ytUserDropdownOpen && (
-                            <div className="absolute z-[120] mt-2 w-full bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 animate-in fade-in slide-in-from-top-2">
-                              <div className="flex gap-2 mb-3">
+                            <div className="absolute z-[120] mt-1.5 w-full bg-white rounded-xl border border-slate-200 shadow-2xl p-3 animate-in fade-in slide-in-from-top-2">
+                              <div className="flex gap-2 mb-2">
                                 <input
                                   type="text"
                                   placeholder="Search users..."
                                   value={ytUserSearch}
                                   onChange={(e) => setYtUserSearch(e.target.value)}
-                                  className="flex-grow px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-indigo-500"
+                                  className="flex-grow px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-bold outline-none focus:border-indigo-500"
                                 />
                                 <button 
                                   onClick={() => {
@@ -2229,13 +2235,13 @@ export default function AdminPanel() {
                                       });
                                     setYtSelectedUserIds(new Set(filtered.map(u => u.id)));
                                   }}
-                                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-[9px] font-black uppercase tracking-widest text-slate-600 transition-all"
+                                  className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-[9px] font-black uppercase tracking-widest text-slate-600 transition-all"
                                 >
                                   All
                                 </button>
                               </div>
                               
-                              <div className="max-h-52 overflow-y-auto mb-4 custom-scrollbar">
+                              <div className="max-h-40 overflow-y-auto mb-3 custom-scrollbar">
                                 {users
                                   .filter(u => !ytAssignments.some(a => a.user_id === u.id))
                                   .filter(u => {
@@ -2253,10 +2259,10 @@ export default function AdminPanel() {
                                           else next.add(u.id);
                                           setYtSelectedUserIds(next);
                                         }}
-                                        className={`w-full text-left px-3 py-2 rounded-lg transition-colors flex items-center gap-3 mb-1 ${isSelected ? "bg-indigo-50" : "hover:bg-slate-50"}`}
+                                        className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-2.5 mb-0.5 ${isSelected ? "bg-indigo-50" : "hover:bg-slate-50"}`}
                                       >
-                                        <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-all ${isSelected ? "bg-indigo-600 border-indigo-600" : "border-slate-200"}`}>
-                                          {isSelected && <Check className="w-3 h-3 text-white" />}
+                                        <div className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center transition-all ${isSelected ? "bg-indigo-600 border-indigo-600" : "border-slate-200"}`}>
+                                          {isSelected && <Check className="w-2.5 h-2.5 text-white" />}
                                         </div>
                                         <div className="min-w-0 flex-1">
                                           <div className="text-xs font-black truncate">{u.full_name || u.email}</div>
@@ -2270,14 +2276,14 @@ export default function AdminPanel() {
                               <div className="flex gap-2 pt-2 border-t border-slate-100">
                                 <button 
                                   onClick={() => setYtUserDropdownOpen(false)}
-                                  className="flex-1 py-2 bg-slate-100 text-slate-500 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all"
+                                  className="flex-1 py-1.5 bg-slate-100 text-slate-500 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all"
                                 >
                                   Cancel
                                 </button>
                                 <button 
                                   disabled={ytSelectedUserIds.size === 0}
                                   onClick={handleBulkAssignYt}
-                                  className="flex-[2] py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all shadow-lg disabled:opacity-30"
+                                  className="flex-[2] py-1.5 bg-indigo-600 text-white rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all shadow disabled:opacity-30"
                                 >
                                   Assign {ytSelectedUserIds.size} Users
                                 </button>
@@ -2286,73 +2292,71 @@ export default function AdminPanel() {
                           )}
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="space-y-1.5 max-h-28 overflow-y-auto custom-scrollbar">
                           {ytAssignments.map(a => (
-                            <div key={a.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div key={a.id} className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg border border-slate-100">
                               <div className="min-w-0 flex-1">
                                 <p className="text-xs font-black text-slate-700 truncate">{a.profiles?.full_name || a.profiles?.email}</p>
                                 <p className="text-[10px] font-bold text-slate-400 truncate">{a.profiles?.email}</p>
                               </div>
-                              <button onClick={() => handleRemoveYtAssignment(a.id)} className="p-2 text-slate-300 hover:text-red-500 transition-colors shrink-0">
-                                <X className="w-4 h-4" />
+                              <button onClick={() => handleRemoveYtAssignment(a.id)} className="p-1 text-slate-300 hover:text-red-500 transition-colors shrink-0">
+                                <X className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           ))}
                           {ytAssignments.length === 0 && (
-                            <p className="text-[10px] font-bold text-slate-400 italic text-center py-2">No users assigned yet.</p>
+                            <p className="text-[10px] font-bold text-slate-400 italic text-center py-1">No users assigned yet.</p>
                           )}
                         </div>
                       </div>
                     )}
 
-                    <div className="space-y-3">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Manual Logo Upload (Stability)</label>
-                      <div className="flex items-center gap-5 p-5 bg-indigo-50/30 border-2 border-dashed border-indigo-100 rounded-3xl">
-                        <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-white shrink-0">
+                    <div className="space-y-1.5 pt-1">
+                      <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 pl-0.5">Logo (Upload or Paste URL)</label>
+                      <div className="flex items-center gap-3 p-2.5 bg-indigo-50/40 border border-dashed border-indigo-200 rounded-xl">
+                        <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-white shadow-sm border border-white shrink-0">
                           {activeYtChannel?.custom_logo ? (
                             <Image src={activeYtChannel.custom_logo} alt="Logo" fill className="object-cover" unoptimized />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-indigo-200"><Play className="w-10 h-10 opacity-20" /></div>
+                            <div className="w-full h-full flex items-center justify-center text-indigo-200"><Play className="w-5 h-5 opacity-30" /></div>
                           )}
                         </div>
-                        <div className="flex-grow space-y-2">
-                          <p className="text-[10px] font-bold text-indigo-700/60 leading-tight">Host your own logo to prevent blank image issues.</p>
-                          <label className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-[10px] font-black uppercase rounded-xl cursor-pointer hover:bg-black transition-all shadow-md">
-                            <Upload className="w-4 h-4" />
-                            {isUploadingYt ? "Processing..." : "Select Image"}
-                            <input type="file" className="hidden" onChange={handleYtLogoUpload} accept="image/*" />
-                          </label>
+                        <div className="flex-grow min-w-0 space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <label className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-600 text-white text-[9px] font-black uppercase rounded-lg cursor-pointer hover:bg-black transition-all shrink-0">
+                              <Upload className="w-3 h-3" />
+                              {isUploadingYt ? "Uploading..." : "Upload"}
+                              <input type="file" className="hidden" onChange={handleYtLogoUpload} accept="image/*" />
+                            </label>
+                            <span className="text-[10px] font-medium text-indigo-700/60 truncate">Supports Drive links</span>
+                          </div>
+                          <input
+                            type="text"
+                            value={activeYtChannel?.custom_logo || ""}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                              let val = e.target.value.trim();
+                              // Auto-convert Google Drive links to direct public usercontent URLs
+                              const driveMatch = val.match(/\/d\/([a-zA-Z0-9_-]+)/);
+                              if (driveMatch) {
+                                val = `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
+                              }
+                              setActiveYtChannel((prev: any) => ({ ...prev, custom_logo: val }));
+                            }}
+                            placeholder="https://... or Google Drive link"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-xs"
+                          />
                         </div>
                       </div>
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 pl-1">Or Paste Image URL (Supports Google Drive share links)</label>
-                      <input
-                        type="text"
-                        value={activeYtChannel?.custom_logo || ""}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                          let val = e.target.value.trim();
-                          // Auto-convert Google Drive links to direct public usercontent URLs
-                          const driveMatch = val.match(/\/d\/([a-zA-Z0-9_-]+)/);
-                          if (driveMatch) {
-                            val = `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
-                          }
-                          setActiveYtChannel((prev: any) => ({ ...prev, custom_logo: val }));
-                        }}
-                        placeholder="https://lh3.googleusercontent.com/d/... or any public image URL"
-                        className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-sm"
-                      />
-                    </div>
                     
-                    <div className="flex items-center gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                      <input type="checkbox" checked={activeYtChannel?.is_active ?? true} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, is_active: e.target.checked }))} className="w-6 h-6 accent-indigo-600 cursor-pointer" />
-                      <span className="text-xs font-black text-slate-600 uppercase tracking-widest">Active in Portal</span>
-                    </div>
+                    <label className="flex items-center gap-2.5 px-3 py-2 bg-slate-50 rounded-xl border border-slate-100 cursor-pointer">
+                      <input type="checkbox" checked={activeYtChannel?.is_active ?? true} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveYtChannel((prev: any) => ({ ...prev, is_active: e.target.checked }))} className="w-4 h-4 accent-indigo-600 cursor-pointer" />
+                      <span className="text-[11px] font-black text-slate-600 uppercase tracking-widest">Active in Portal</span>
+                    </label>
                   </div>
-                  <div className="p-8 bg-slate-50 border-t border-slate-200 flex gap-4">
-                    <button onClick={() => setYtModalOpen(false)} className="flex-grow py-4 border-2 border-slate-200 text-slate-400 font-black uppercase text-[10px] tracking-widest rounded-2xl hover:bg-white transition-all">Discard</button>
-                    <button onClick={saveYtChannel} className="flex-[2] py-4 bg-indigo-600 text-white font-black uppercase text-[10px] tracking-widest rounded-2xl hover:bg-black transition-all shadow-xl shadow-indigo-100">Commit Changes</button>
+                  <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex gap-2.5">
+                    <button onClick={() => setYtModalOpen(false)} className="flex-grow py-2.5 border border-slate-200 text-slate-500 font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-white transition-all">Discard</button>
+                    <button onClick={saveYtChannel} className="flex-[2] py-2.5 bg-indigo-600 text-white font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-black transition-all shadow-md shadow-indigo-100">Commit Changes</button>
                   </div>
                 </div>
               </div>
@@ -3976,14 +3980,20 @@ export default function AdminPanel() {
       if (session?.access_token) {
         headers["Authorization"] = `Bearer ${session.access_token}`;
       }
-      const infoRes = await fetch(`/api/youtube?channelId=${rawChannelId}`, { headers });
+      const infoRes = await fetch(`/api/youtube?channelId=${encodeURIComponent(rawChannelId)}&infoOnly=true`, { headers });
       const data = await infoRes.json();
-      if (data.channelTitle) {
+      if (!infoRes.ok) {
+        alert(data.error || "Fetching data from YouTube failed.");
+        return;
+      }
+      if (data.channelTitle || data.channelLogo) {
         setActiveYtChannel((prev: any) => ({
           ...prev,
-          name: data.channelTitle,
-          custom_logo: data.channelLogo
+          name: data.channelTitle || prev?.name || "",
+          custom_logo: data.channelLogo || prev?.custom_logo || ""
         }));
+      } else {
+        alert("No channel details found for this Channel ID.");
       }
     } catch (err) {
       alert("Fetching data from YouTube failed.");

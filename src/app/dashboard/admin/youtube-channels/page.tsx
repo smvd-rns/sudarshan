@@ -90,15 +90,21 @@ export default function YouTubeAdmin() {
       if (session) {
         headers["Authorization"] = `Bearer ${session.access_token}`;
       }
-      const res = await fetch(`/api/youtube?channelId=${rawChannelId}`, { headers });
+      const res = await fetch(`/api/youtube?channelId=${encodeURIComponent(rawChannelId)}&infoOnly=true`, { headers });
       const data = await res.json();
-      if (data.channelTitle) {
+      if (!res.ok) {
+        alert(data.error || "Failed to fetch channel data");
+        return;
+      }
+      if (data.channelTitle || data.channelLogo) {
         setActiveItem(prev => ({
           ...prev,
-          name: data.channelTitle,
-          handle: data.channelTitle.replace(/\s+/g, ""), // approximation or just name
-          custom_logo: data.channelLogo
+          name: data.channelTitle || prev?.name || "",
+          handle: data.channelTitle ? data.channelTitle.replace(/\s+/g, "") : prev?.handle,
+          custom_logo: data.channelLogo || prev?.custom_logo || ""
         }));
+      } else {
+        alert("No channel details found for this Channel ID.");
       }
     } catch (err) {
       alert("Failed to fetch channel data");
